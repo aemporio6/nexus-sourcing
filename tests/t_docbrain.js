@@ -30,7 +30,7 @@ process.env.MT_URL=process.env.MT_URL||"http://localhost:8096/index.html?demo";c
  t("window: top recommendation, why, remember #110",/My top recommendation/.test(txt)&&/PO-26-0072/.test(txt)&&/Why:/.test(txt)&&/Remember\s+#110/.test(txt),txt.slice(0,400));
  t("window: every other order is in the list",await pg.evaluate(()=>document.querySelectorAll('#dbpwin [data-dbp-f="rec"] option').length>=20));
  await pg.fill('#dbpwin [data-dbp-f="q"]',"17,160");await pg.waitForTimeout(150);
- t("Find: typing the amount finds the earwax order, focus stays",await pg.evaluate(()=>[...document.querySelectorAll('#dbpwin [data-dbp-f="rec"] option')].some(o=>/PO-26-0073/.test(o.textContent))&&document.activeElement?.dataset?.dbpF==="q"));
+ t("Find: typing the amount finds the earwax order, focus stays",await pg.evaluate(()=>[...document.querySelectorAll('#dbpwin [data-dbp-f="rec"] option')].some(o=>o.value==="PO-26-0073"&&/^073 · /.test(o.textContent.replace(/^\d+% · /,"")))&&document.activeElement?.dataset?.dbpF==="q"));
  await pg.fill('#dbpwin [data-dbp-f="q"]',"");await pg.waitForTimeout(100);await pg.click('#dbpwin [data-dbp="usetop"]').catch(()=>{});
  await pg.click('#dbpwin [data-dbp="ok"]');await pg.waitForTimeout(700);
  let st=await pg.evaluate(()=>{const p=docOf("purchases","PO-26-0072");return{links:(p.links||[]).map(l=>[l.label,l.from,l.by?1:0]),folderNo:p.folderNo,log:D.log.find(e=>e.kind==="docs")?.text,open:!!S.dbp}});
