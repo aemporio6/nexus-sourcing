@@ -37,5 +37,26 @@ process.env.MT_URL=process.env.MT_URL||"http://localhost:"+(process.env.PORT||80
    if(on){await pg.click('#ccask [data-cc="no"]');await pg.waitForTimeout(500);t("“Go back”: nothing saved, the form is still open",await pg.evaluate(n=>live(D.payments).length===n&&!!S.drawer&&S.drawer.form==="payment",n0));
     await pg.click('[data-act="save"]:visible');await pg.waitForSelector("#ccask",{timeout:5000});await pg.click('#ccask [data-cc="yes"]');await pg.waitForTimeout(2500);t("“Yes, save”: the payment is saved",await pg.evaluate(n=>live(D.payments).length===n+1,n0),await pg.evaluate(()=>document.getElementById("formstatus")?.textContent))}
   }else t("payment form opened from the order",false,form)}
+ // the order page always names the next step and carries its button
+ const nx=await pg.evaluate(()=>{const out=[];live(D.purchases).filter(p=>!p.historic&&!["closed","cancelled"].includes(p.status)).slice(0,12).forEach(p=>{const d=document.createElement("div");d.innerHTML=ofNext(p,ofFacts(p));const n=d.querySelector(".ofnext");out.push({no:p.no,has:!!n,t:n?n.querySelector("b").textContent:"",btn:n?n.querySelectorAll("button").length:0,done:n?n.classList.contains("done"):false})});return out});
+ t("every open order names its next step, with a button unless it is complete",nx.length>0&&nx.every(x=>x.has&&x.t&&(x.done||x.btn>=1)),nx.filter(x=>!x.has||!(x.done||x.btn>=1)).slice(0,3));
+ const withShip=await pg.evaluate(()=>{const p=live(D.purchases).find(p=>!p.historic&&p.status!=="closed"&&p.status!=="cancelled"&&!live(D.shipments).some(s=>dbOrderOf("shipments",s).includes(p.no))&&(p.lines||[]).length);if(!p)return null;S.drawer=null;openDoc("purchases",p.no);return p.no});
+ if(withShip){await pg.waitForTimeout(600);const b=await pg.$('.ofnext [data-act]');if(b){const act=await b.getAttribute("data-act");await b.click();await pg.waitForTimeout(800);const fr=await pg.evaluate(()=>({form:S.drawer&&S.drawer.form,po:S.drawer&&S.drawer.ctx&&(S.drawer.ctx.po||(S.drawer.ctx.edit||{}).no)}));t("the next-step button opens its form already set for this order",({pay:"payment",ship:"shipment",inspect:"inspection",receive:"receive",edit:"purchase"})[act]===fr.form&&(fr.po===withShip||act==="receive"),{act,fr,withShip});await pg.evaluate(()=>{S.drawer=null;render()})}}
+ // the other forms' cards: each says something true about the records it touches
+ const more=await pg.evaluate(()=>{const out={};const pr=live(D.products)[0];const pa=live(D.parties)[0];const po=live(D.purchases).find(p=>!p.historic);const loc=(SET().locations||[])[0];const st=stockOf(pr.sku)||{};
+  out.insp=f2CardInsp({po:po.no,party:pa.code,result:"fail",date:today(),cur:"RMB"},{});
+  out.move=f2CardMove({sku:pr.sku,qty:999999,from:loc&&loc.id,type:"transfer"},{});
+  out.count=f2CardCount({loc:loc&&loc.id,lines:[{sku:pr.sku,system:100,counted:40}]});
+  out.credit=f2CardCredit({party:po.party,po:po.no,amount:10,cur:po.cur,date:today()},{});
+  out.product=f2CardProduct({name:pr.name,sku:"NEW-X-01",packOf:1,suppliers:[]},{});
+  out.party=f2CardParty({name:pa.name,type:pa.type},{});
+  ["insp","move","count","credit","product","party"].forEach(k=>{out[k+"N"]=f2Norm(out[k])});return out});
+ t("inspection card: a failed result says the order goes on hold",/ON HOLD/.test(more.insp.changes.join(" ")),more.insp);
+ t("stock move card: taking more than is there is pointed out",more.move.checks.some(k=>k.ok===false&&/Only [\d,]+ packs/.test(k.t)),more.move);
+ t("stock count card: says the difference and flags one over 20%",/−60 packs/.test(more.count.changes.join(" "))&&more.count.checks.some(k=>k.ok===false&&/more than 20%/.test(k.t)),more.count);
+ t("credit card: shows what the order still owes afterwards",more.credit.changes.some(c=>/still to pay .+ → /.test(c)),more.credit);
+ t("product card: a product with the same name is pointed out",more.product.checks.some(k=>k.ok===false&&/already here/.test(k.t)),more.product);
+ t("supplier card: someone with a similar name is pointed out",more.party.checks.some(k=>/Looks like one already here/.test(k.t)),more.party);
+ t("every card can be drawn (title, a line, checks)",["insp","move","count","credit","product","party"].every(k=>more[k+"N"].title&&more[k+"N"].lines.length&&more[k+"N"].checks.length),null);
  t("no page errors",errs.length===0,errs);
  console.log(`\n${ok} pass, ${bad} fail`);await br.close();process.exit(bad?1:0)})();
