@@ -1,6 +1,6 @@
 /* ---------- One face for every order (owner, 3 Dec 2026) ----------
    An order is shown the same way EVERYWHERE — lists, every dropdown, search, cards, sentences:
-        075 · F110 · 300 Plunger · 99 ctn · ¥3,345          (below, small: Joyce Wen · WAP-UK-JW20261114001)
+        075 · F110 · 300 Plunger · 99 ctn · ¥12,400          (below, small: Joyce Wen · WAP-UK-JW20261114001)
    - 075   MY TOOL's own short number: 001, 002 … 074, 075 … 124. It is the last part of the record's key (PO-26-0075), so
            nothing stored changes and nothing old breaks; new orders simply continue.
    - F110  the owner's Drive folder number (field "Folder no."; older orders: taken from the old reference VAL-110).
