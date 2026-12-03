@@ -60,6 +60,15 @@ jobs:
             adb install -r MYTOOL-Basket-${{ github.run_number }}.apk
             adb shell am start -n com.vartleaves.mytool.basket/.MainActivity
             sleep 4
+            adb shell appops set com.vartleaves.mytool.basket SYSTEM_ALERT_WINDOW allow
+            adb shell pm grant com.vartleaves.mytool.basket android.permission.POST_NOTIFICATIONS
+            adb shell pm grant com.vartleaves.mytool.basket android.permission.READ_MEDIA_IMAGES
+            adb shell am force-stop com.vartleaves.mytool.basket
+            adb shell am start -n com.vartleaves.mytool.basket/.MainActivity
+            sleep 5
+            adb shell dumpsys activity services com.vartleaves.mytool.basket | grep -i "EdgeService\|isForeground" | head -6
+            adb shell dumpsys window windows | grep -i "mytool" | head -8
+            adb shell screencap -p /sdcard/s1.png && adb shell input keyevent KEYCODE_HOME && sleep 2 && adb shell dumpsys window windows | grep -c "com.vartleaves.mytool.basket" || true
             adb shell settings put secure enabled_accessibility_services com.vartleaves.mytool.basket/com.vartleaves.mytool.basket.MtAccess
             adb shell settings put secure accessibility_enabled 1
             sleep 4

@@ -19,7 +19,8 @@ public class BasketTile extends TileService {
     @Override public void onClick() {
         /* with the screen button switched on, the tile takes a picture of the screen underneath and opens the panel */
         if (MtAccess.inst != null && Basket.waiting(this) == 0) { MtAccess.inst.shootSoon(); return; }
-        Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        /* empty basket: the tile opens the panel with what was copied; something waiting: the basket */
+        Intent i = new Intent(this, Basket.waiting(this) == 0 ? PanelActivity.class : MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 9, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
             else startActivityAndCollapse(i);

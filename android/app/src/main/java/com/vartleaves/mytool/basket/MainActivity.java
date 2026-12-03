@@ -35,7 +35,8 @@ public class MainActivity extends Activity {
     private TextView head;
     private Button sendBtn;
     private TextView accState, ordState;
-    private Button accBtn;
+    private Button accBtn, edgeBtn;
+    private TextView edgeState;
 
     private int dp(int v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
     private TextView text(String s, int sp, boolean bold, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); t.setTextColor(color); return t; }
@@ -51,7 +52,22 @@ public class MainActivity extends Activity {
         head = text("", 24, true, INK); root.addView(head);
         root.addView(text("Share anything to “MY TOOL basket” from WhatsApp, WeChat, Gallery or Files — or select text and choose “MY TOOL basket”. It waits here until you send it. Nothing leaves the phone by itself.", 15, false, MUTED), lp(6));
 
-        accState = text("", 16, true, INK); root.addView(accState, lp(18));
+        edgeState = text("", 16, true, INK); root.addView(edgeState, lp(18));
+        root.addView(text("A thin blue tab stays at the right edge over every app (drag it up or down). Copy something in WhatsApp or WeChat, tap the tab, choose the order — it goes to MY TOOL. Take a screenshot and the button comes out by itself. It takes nothing unless you tap.", 14, false, MUTED), lp(4));
+        edgeBtn = new Button(this); edgeBtn.setMinHeight(dp(52));
+        edgeBtn.setOnClickListener(v -> {
+            if (!android.provider.Settings.canDrawOverlays(this)) {
+                new AlertDialog.Builder(this).setTitle("Turn on the edge tab").setMessage("In the screen that opens, switch on “Allow permission” for MY TOOL Basket (Appear on top).\n\nIf the switch is grey: Settings › Apps › MY TOOL Basket › ⋮ (top right) › “Allow restricted settings”, then come back.")
+                        .setPositiveButton("Open the setting", (d, x) -> { try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName()))); } catch (Exception e) { Toast.makeText(this, "Open Settings › Apps › MY TOOL Basket › Appear on top", Toast.LENGTH_LONG).show(); } }).setNegativeButton("Not now", null).show();
+                return;
+            }
+            boolean on = !Basket.prefs(this).getBoolean("edge", true) || EdgeService.inst == null;
+            Basket.prefs(this).edit().putBoolean("edge", on).apply();
+            if (on) { askPictures(); EdgeService.startIfWanted(this); } else EdgeService.stop(this);
+            root.postDelayed(this::refresh, 600);
+        });
+        root.addView(edgeBtn, lp(8));
+        accState = text("", 16, true, INK); root.addView(accState, lp(22));
         root.addView(text("With the button on: press and hold a message or photo, select text or tap Copy in WhatsApp, WeChat or any app and a small “→ MY TOOL” button shows at the right edge for a few seconds. Tap it and choose the order. “This screen” sends a picture of what you see. It takes nothing unless you tap.", 14, false, MUTED), lp(4));
         accBtn = new Button(this); accBtn.setMinHeight(dp(52));
         accBtn.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Turn on the screen button")
@@ -108,7 +124,12 @@ public class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); handle(i); }
     private void handle(Intent i) { if (i != null && i.getBooleanExtra("send", false)) { i.removeExtra("send"); doSend(); } }
-    @Override protected void onResume() { super.onResume(); refresh(); Basket.notifyBasket(this); }
+    @Override protected void onResume() { super.onResume(); EdgeService.startIfWanted(this); refresh(); Basket.notifyBasket(this); if (head != null) head.postDelayed(this::refresh, 700); }
+
+    private void askPictures() {
+        try { String p = Build.VERSION.SDK_INT >= 33 ? android.Manifest.permission.READ_MEDIA_IMAGES : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+            if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{p}, 8); } catch (Exception ignored) { }
+    }
 
     private void doSend() {
         if (Basket.waiting(this) == 0) { Toast.makeText(this, "The basket is empty", Toast.LENGTH_SHORT).show(); return; }
@@ -131,6 +152,10 @@ public class MainActivity extends Activity {
         final int INK = 0xFF16202B, MUTED = 0xFF5B6673;
         boolean on = MtAccess.inst != null;
         try { String en = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); if (en != null && en.contains(getPackageName() + "/")) on = true; } catch (Exception ignored) { }
+        boolean ov = android.provider.Settings.canDrawOverlays(this), run = EdgeService.inst != null;
+        boolean pics = checkSelfPermission(Build.VERSION.SDK_INT >= 33 ? android.Manifest.permission.READ_MEDIA_IMAGES : android.Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+        edgeState.setText(run ? "Edge tab: ON" + (pics ? "" : " — screenshots not allowed yet (turn it off and on to allow “all photos”)") : ov ? "Edge tab: OFF" : "Edge tab: OFF — needs “Appear on top”");
+        edgeBtn.setText(run ? "Turn the edge tab off" : "Turn on the edge tab");
         boolean lite = false; try { lite = getPackageManager().getPackageInfo(getPackageName(), 0).versionName.endsWith("-lite"); } catch (Exception ignored) { }
         if (lite) { accState.setText("Screen button: not in this (lite) version"); accBtn.setEnabled(false); }
         else accState.setText(MtAccess.inst != null ? "Screen button: ON and running" : on ? "Screen button: ON in Settings, but NOT running — switch it off and on again there" : "Screen button: OFF");
