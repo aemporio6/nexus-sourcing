@@ -83,6 +83,9 @@ public class MainActivity extends Activity {
         tabBox.setOnCheckedChangeListener((b2, on) -> { Basket.prefs(this).edit().putBoolean("tab", on).apply(); if (MtAccess.inst != null) MtAccess.inst.syncTab(); });
         root.addView(tabBox, lp(2));
         ordState = text("", 14, false, MUTED); root.addView(ordState, lp(8));
+        Button conn = new Button(this); conn.setText("Connect to MY TOOL (opens MY TOOL — press “Connect this phone” there)"); conn.setAllCaps(false); conn.setMinHeight(dp(52));
+        conn.setOnClickListener(v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Basket.TOOL_URL + "?helper=1"))); } catch (Exception e) { Toast.makeText(this, "Open mytool.vartleaves.com › Create › Phone helper app", Toast.LENGTH_LONG).show(); } });
+        root.addView(conn, lp(4));
 
         sendBtn = new Button(this); sendBtn.setText("Send to MY TOOL"); sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17); sendBtn.setMinHeight(dp(56));
         sendBtn.setOnClickListener(v -> doSend()); root.addView(sendBtn, lp(18));
@@ -123,7 +126,15 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); handle(i); }
-    private void handle(Intent i) { if (i != null && i.getBooleanExtra("send", false)) { i.removeExtra("send"); doSend(); } }
+    private void handle(Intent i) {
+        if (i != null && i.getBooleanExtra("send", false)) { i.removeExtra("send"); doSend(); }
+        /* used by the build check: opens the panel with a made-up picture, so the panel is proven to open */
+        if (i != null && i.getBooleanExtra("demoPanel", false)) { i.removeExtra("demoPanel"); try {
+            android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(720, 1560, android.graphics.Bitmap.Config.ARGB_8888); new android.graphics.Canvas(bm).drawColor(0xFF88AACC);
+            java.io.File f = new java.io.File(Basket.dir(this), "screen-demo.png"); try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }
+            startActivity(new Intent(this, PanelActivity.class).putExtra("shot", f.getAbsolutePath())); } catch (Exception ignored) { } }
+        if (i != null && i.getBooleanExtra("demoText", false)) { i.removeExtra("demoText"); startActivity(new Intent(this, PanelActivity.class).putExtra("text", "Tracking 1Z999AA10123456784")); }
+    }
     @Override protected void onResume() { super.onResume(); EdgeService.startIfWanted(this); refresh(); Basket.notifyBasket(this); if (head != null) head.postDelayed(this::refresh, 700); }
 
     private void askPictures() {

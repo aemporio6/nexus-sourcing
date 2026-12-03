@@ -76,4 +76,12 @@ jobs:
             adb shell am start -n com.vartleaves.mytool.basket/.MainActivity
             sleep 3
             adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml | tr '>' '>\n' | grep -o 'text="[^"]\{3,90\}"' | head -30
+            adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --ez demoPanel true
+            sleep 4
+            adb shell uiautomator dump /sdcard/p1.xml && adb shell cat /sdcard/p1.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,90\}"' | head -20
+            adb shell input swipe 300 500 300 300 400 && sleep 1
+            adb shell input keyevent KEYCODE_BACK && sleep 1
+            adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --ez demoText true
+            sleep 4
+            adb shell uiautomator dump /sdcard/p2.xml && adb shell cat /sdcard/p2.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,90\}"' | head -20
             adb logcat -d -s AndroidRuntime:E | tail -40

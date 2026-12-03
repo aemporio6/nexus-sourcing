@@ -5,35 +5,50 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
+import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.util.ArrayList;
 
-/** The small panel over whatever app is open: what was taken, for which order, what it is — then Send or Keep. */
+/** The small panel over whatever app is open: what was taken (text to edit, or the picture to cut and mark),
+ *  for which order, what it is — then Send or Keep. */
 public class PanelActivity extends Activity {
+    static final int INK = 0xFF16202B, MUTED = 0xFF5B6673, LINE = 0xFFC9D1DA;
+    static final String[] KINDS = {"Payment receipt", "Invoice / PI", "Packing list", "Inspection report", "Freight / tracking number", "Product info / photo", "Price or quote from the supplier", "Supplier chat", "Note", "Other — decide in MY TOOL"};
     private EditText body;
+    private CropView cropView;
     private String shot;
     private boolean done;
 
     private int dp(int v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
-    private TextView cap(String s) { TextView t = new TextView(this); t.setText(s); t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13); t.setTypeface(Typeface.DEFAULT_BOLD); t.setTextColor(0xFF5B6673); t.setPadding(0, dp(14), 0, dp(2)); return t; }
+    private TextView cap(String s) { TextView t = new TextView(this); t.setText(s); t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14); t.setTypeface(Typeface.DEFAULT_BOLD); t.setTextColor(INK); t.setPadding(0, dp(14), 0, dp(4)); return t; }
+    private Button small(String s) { Button b = new Button(this); b.setText(s); b.setAllCaps(false); b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14); b.setTextColor(INK); b.setMinHeight(dp(44)); b.setMinimumHeight(dp(44)); return b; }
+    /** a list adapter whose words are always dark on white, whatever the phone's theme */
+    private ArrayAdapter<String> dark(ArrayList<String> items) {
+        return new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, items) {
+            private View fix(View v) { if (v instanceof TextView) { TextView t = (TextView) v; t.setTextColor(INK); t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); t.setBackgroundColor(0xFFFFFFFF); t.setMinHeight(dp(48)); t.setGravity(Gravity.CENTER_VERTICAL); t.setPadding(dp(12), dp(8), dp(12), dp(8)); } return v; }
+            @Override public View getView(int p, View c, ViewGroup g) { return fix(super.getView(p, c, g)); }
+            @Override public View getDropDownView(int p, View c, ViewGroup g) { return fix(super.getDropDownView(p, c, g)); }
+        };
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -41,70 +56,90 @@ public class PanelActivity extends Activity {
         shot = getIntent().getStringExtra("shot");
         final boolean fromClip = shot == null && (text == null || text.isEmpty());
 
-        ScrollView sv = new ScrollView(this);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(22), dp(6), dp(22), dp(4)); sv.addView(root);
+        ScrollView sv = new ScrollView(this); sv.setBackgroundColor(0xFFFFFFFF);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(20), dp(4), dp(20), dp(8)); sv.addView(root);
 
         if (shot != null) {
-            ImageView iv = new ImageView(this); iv.setAdjustViewBounds(true);
-            try { BitmapFactory.Options o = new BitmapFactory.Options(); o.inSampleSize = 4; iv.setImageBitmap(BitmapFactory.decodeFile(shot, o)); } catch (Exception ignored) { }
-            iv.setContentDescription("Picture of the screen");
-            root.addView(iv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)));
-            root.addView(cap("Note (optional)"));
-        } else root.addView(cap(fromClip ? "What you copied" : "What you selected"));
-        body = new EditText(this); body.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE); body.setMaxLines(5); body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            Bitmap bm = null; try { bm = BitmapFactory.decodeFile(shot); } catch (Throwable ignored) { }
+            if (bm != null) {
+                root.addView(cap("The picture — drag the blue corners to keep only a part"));
+                cropView = new CropView(this); cropView.setBitmap(bm); cropView.setBackgroundColor(0xFF2A2F36);
+                root.addView(cropView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(330)));
+                LinearLayout tools = new LinearLayout(this); tools.setOrientation(LinearLayout.HORIZONTAL);
+                final Button cut = small("✂ Cut"), pen = small("✎ Mark on it"), reset = small("↺ Whole picture");
+                cut.setTypeface(Typeface.DEFAULT_BOLD);
+                cut.setOnClickListener(v -> { cropView.setDrawMode(false); cut.setTypeface(Typeface.DEFAULT_BOLD); pen.setTypeface(Typeface.DEFAULT); });
+                pen.setOnClickListener(v -> { cropView.setDrawMode(true); pen.setTypeface(Typeface.DEFAULT_BOLD); cut.setTypeface(Typeface.DEFAULT); Toast.makeText(this, "Draw on the picture with your finger", Toast.LENGTH_SHORT).show(); });
+                reset.setOnClickListener(v -> cropView.reset());
+                tools.addView(cut, new LinearLayout.LayoutParams(0, dp(48), 1)); tools.addView(pen, new LinearLayout.LayoutParams(0, dp(48), 1.3f)); tools.addView(reset, new LinearLayout.LayoutParams(0, dp(48), 1.5f));
+                root.addView(tools);
+            }
+            root.addView(cap("Write something with it (optional)"));
+        } else root.addView(cap(fromClip ? "What you copied (you can change it)" : "What you selected (you can change it)"));
+        body = new EditText(this); body.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES); body.setMinLines(shot != null ? 1 : 2); body.setMaxLines(6);
+        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); body.setTextColor(INK); body.setHintTextColor(MUTED);
         if (text != null) body.setText(text);
-        if (shot != null) body.setHint("e.g. deposit paid today");
+        body.setHint(shot != null ? "e.g. deposit paid today, tracking 1Z999…" : "Paste or type here");
         root.addView(body);
+        if (shot == null) {
+            Button paste = small("📋 Paste what I copied"); paste.setOnClickListener(v -> { String c = clip(); if (c == null) Toast.makeText(this, "Nothing is copied", Toast.LENGTH_SHORT).show(); else { int s = Math.max(0, body.getSelectionStart()); body.getText().insert(s, c); } });
+            root.addView(paste, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        }
 
         root.addView(cap("For which order"));
-        final AutoCompleteTextView order = new AutoCompleteTextView(this); order.setSingleLine(true); order.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); order.setThreshold(0);
         final ArrayList<String> orders = Basket.orders(this);
-        order.setHint(orders.isEmpty() ? "e.g. 074 (send the order list from MY TOOL to choose here)" : "Tap to choose, or type 074");
-        order.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line, orders));
-        order.setText(Basket.workingOn(this));
-        order.setOnClickListener(v -> { try { order.showDropDown(); } catch (Exception ignored) { } });
-        order.setOnFocusChangeListener((v, has) -> { if (has) try { order.showDropDown(); } catch (Exception ignored) { } });
-        root.addView(order);
+        final AutoCompleteTextView order = new AutoCompleteTextView(this); order.setSingleLine(true); order.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); order.setThreshold(0); order.setTextColor(INK); order.setHintTextColor(MUTED);
+        order.setHint(orders.isEmpty() ? "Type it, e.g. 074" : "Tap ▾ to choose, or type 074"); order.setAdapter(dark(orders)); order.setText(Basket.workingOn(this));
+        LinearLayout orow = new LinearLayout(this); orow.setOrientation(LinearLayout.HORIZONTAL); orow.setGravity(Gravity.CENTER_VERTICAL);
+        Button pick = small("▾ Orders"); pick.setOnClickListener(v -> { if (orders.isEmpty()) Toast.makeText(this, "No order list yet — in MY TOOL: Create › Phone helper app › Connect this phone", Toast.LENGTH_LONG).show(); else { order.setText(""); order.requestFocus(); try { order.showDropDown(); } catch (Exception ignored) { } } });
+        orow.addView(order, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); orow.addView(pick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        root.addView(orow);
 
         root.addView(cap("What is it"));
-        final String[] kinds = {"Payment receipt", "Invoice", "Tracking / shipping", "Note"};
-        final RadioGroup rg = new RadioGroup(this);
-        final int[] ids = new int[kinds.length];
-        for (int i = 0; i < kinds.length; i++) { RadioButton r = new RadioButton(this); ids[i] = View.generateViewId(); r.setId(ids[i]); r.setText(kinds[i]); r.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); r.setMinHeight(dp(44)); rg.addView(r); }
-        rg.check(ids[shot != null ? 0 : 3]);
-        root.addView(rg);
+        final Spinner kind = new Spinner(this, Spinner.MODE_DIALOG); ArrayList<String> ks = new ArrayList<>(); for (String k : KINDS) ks.add(k);
+        kind.setAdapter(dark(ks)); kind.setPrompt("What is it"); kind.setSelection(shot != null ? 0 : 8); kind.setMinimumHeight(dp(52));
+        android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable(); box.setColor(0xFFFFFFFF); box.setStroke(dp(1), LINE); box.setCornerRadius(dp(8)); kind.setBackground(box);
+        root.addView(kind, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+
+        final boolean linked = Basket.linked(this);
+        TextView where = new TextView(this); where.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14); where.setPadding(0, dp(12), 0, 0);
+        where.setTextColor(linked ? 0xFF1B6E3C : 0xFF8A4B00);
+        where.setText(linked ? "✔ Goes straight into MY TOOL's inbox. MY TOOL does not open." : "! This phone is not connected yet, so Send will OPEN MY TOOL. Connect once: open MY TOOL on this phone › Create › “Phone helper app” › “Connect this phone”.");
+        root.addView(where);
 
         AlertDialog dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                 .setTitle("To MY TOOL").setView(sv)
-                .setPositiveButton("Send to MY TOOL", (d, x) -> { if (keep(order, rg, ids, kinds)) Basket.sendAny(this); })
-                .setNeutralButton("Keep in basket", (d, x) -> { if (keep(order, rg, ids, kinds)) Toast.makeText(this, "Kept in the basket (" + Basket.waiting(this) + ")", Toast.LENGTH_SHORT).show(); })
+                .setPositiveButton(linked ? "Send" : "Send (opens MY TOOL)", (d, x) -> { if (keep(order, kind)) Basket.sendAny(this); })
+                .setNeutralButton("Keep in basket", (d, x) -> { if (keep(order, kind)) Toast.makeText(this, "Kept in the basket (" + Basket.waiting(this) + ")", Toast.LENGTH_SHORT).show(); })
                 .setNegativeButton("Cancel", null)
                 .setOnDismissListener(d -> { if (!done && shot != null) try { new File(shot).delete(); } catch (Exception ignored) { } finish(); })
                 .create();
         dlg.show();
+        try { dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); } catch (Exception ignored) { }
         /* Android lets an app read what was copied only while its own window is in front — which it now is */
         if (fromClip) {
-            final Runnable read = () -> { if (body.getText().length() > 0) return; try {
-                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                ClipData cd = cm == null ? null : cm.getPrimaryClip();
-                CharSequence t = cd != null && cd.getItemCount() > 0 ? cd.getItemAt(0).coerceToText(this) : null;
-                if (t != null && t.toString().trim().length() > 0) body.setText(t.toString().trim());
-            } catch (Exception ignored) { } };
-            try { dlg.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(has -> { if (has) body.postDelayed(read, 120); }); } catch (Exception ignored) { }
-            body.postDelayed(read, 500);
+            final Runnable read = () -> { if (body.getText().length() > 0) return; String c = clip(); if (c != null) body.setText(c); };
+            try { dlg.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(has -> { if (has) body.postDelayed(read, 150); }); } catch (Exception ignored) { }
+            body.postDelayed(read, 500); body.postDelayed(read, 1200);
         }
     }
 
-    private boolean keep(AutoCompleteTextView order, RadioGroup rg, int[] ids, String[] kinds) {
-        String kind = ""; for (int i = 0; i < ids.length; i++) if (rg.getCheckedRadioButtonId() == ids[i]) kind = kinds[i];
+    private String clip() {
+        try { ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE); ClipData cd = cm == null ? null : cm.getPrimaryClip();
+            CharSequence t = cd != null && cd.getItemCount() > 0 ? cd.getItemAt(0).coerceToText(this) : null; return t == null || t.toString().trim().isEmpty() ? null : t.toString().trim();
+        } catch (Exception e) { return null; }
+    }
+
+    private boolean keep(AutoCompleteTextView order, Spinner kindSp) {
+        String kind = String.valueOf(kindSp.getSelectedItem()); if (kind.startsWith("Other")) kind = "";
         String f = order.getText().toString().trim(); String t = body.getText().toString().trim();
         if (shot != null) {
             File file = new File(shot);
             if (!file.exists()) { Toast.makeText(this, "The picture is gone — try again", Toast.LENGTH_SHORT).show(); return false; }
-            Basket.addOwnFile(this, file, file.getName(), f, kind);
-            if (!t.isEmpty()) Basket.addText(this, t, "screen", f, "");
+            try { if (cropView != null && cropView.changed) { Bitmap r = cropView.result(); if (r != null) try (FileOutputStream out = new FileOutputStream(file)) { r.compress(Bitmap.CompressFormat.PNG, 100, out); } } } catch (Throwable ignored) { }
+            Basket.addOwnFile(this, file, file.getName(), f, kind + (t.isEmpty() ? "" : " — " + (t.length() > 120 ? t.substring(0, 120) : t)));
         } else {
-            if (t.isEmpty()) { Toast.makeText(this, "Nothing to send — select or copy something first", Toast.LENGTH_LONG).show(); return false; }
+            if (t.isEmpty()) { Toast.makeText(this, "Nothing to send — paste or type something first", Toast.LENGTH_LONG).show(); return false; }
             Basket.addText(this, t, "screen", f, kind);
         }
         done = true; return true;
