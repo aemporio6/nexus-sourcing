@@ -1,0 +1,139 @@
+package com.vartleaves.mytool.basket;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.TypedValue;
+import android.view.Display;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.List;
+
+/** Shows a small "MY TOOL" button at the edge of the screen when text is selected or Copy is tapped in any app.
+ *  It takes nothing by itself: only a tap on the button opens the panel. */
+public class MtAccess extends AccessibilityService {
+    static MtAccess inst;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private WindowManager wm;
+    private View pill;
+    private String sel = "";
+    private final Runnable hide = this::hidePill;
+
+    @Override protected void onServiceConnected() { inst = this; wm = (WindowManager) getSystemService(WINDOW_SERVICE); }
+    @Override public boolean onUnbind(Intent i) { inst = null; hidePill(); return super.onUnbind(i); }
+    @Override public void onDestroy() { inst = null; hidePill(); super.onDestroy(); }
+    @Override public void onInterrupt() { }
+
+    @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        try {
+            if (e == null || e.getPackageName() == null || getPackageName().contentEquals(e.getPackageName())) return;
+            if (!Basket.prefs(this).getBoolean("pill", true)) return;
+            int t = e.getEventType();
+            if (t == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) {
+                if (e.isPassword()) return;
+                int a = e.getFromIndex(), b = e.getToIndex();
+                if (a > b) { int x = a; a = b; b = x; }
+                CharSequence full = null;
+                List<CharSequence> tx = e.getText();
+                if (tx != null && !tx.isEmpty()) full = tx.get(0);
+                if (full == null) { AccessibilityNodeInfo n = e.getSource(); if (n != null) full = n.getText(); }
+                if (full != null && a >= 0 && b > a && b <= full.length()) {
+                    String s = full.subSequence(a, b).toString();
+                    if (s.trim().length() >= 2) { sel = s; showPill(); }
+                }
+            } else if (t == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+                StringBuilder sb = new StringBuilder();
+                if (e.getContentDescription() != null) sb.append(e.getContentDescription()).append(' ');
+                List<CharSequence> tx = e.getText();
+                if (tx != null) for (CharSequence c : tx) if (c != null) sb.append(c).append(' ');
+                String l = sb.toString().trim().toLowerCase();
+                if (l.length() > 0 && l.length() <= 24 && (l.equals("copy") || l.startsWith("copy ") || l.contains("复制") || l.contains("拷贝") || l.equals("copy text") || l.equals("copy link"))) { sel = ""; showPill(); }
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private int dp(int v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
+
+    private TextView part(String s, boolean main) {
+        TextView t = new TextView(this); t.setText(s); t.setTextColor(0xFFFFFFFF); t.setTextSize(TypedValue.COMPLEX_UNIT_SP, main ? 15 : 14);
+        t.setTypeface(Typeface.DEFAULT_BOLD); t.setGravity(Gravity.CENTER); t.setPadding(dp(16), 0, dp(16), 0); t.setMinHeight(dp(48)); t.setMinimumHeight(dp(48));
+        return t;
+    }
+
+    private void showPill() {
+        h.removeCallbacks(hide);
+        try {
+            if (pill == null) {
+                LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+                GradientDrawable bg = new GradientDrawable(); bg.setColor(0xF01F4E79); float r = dp(16); bg.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r}); box.setBackground(bg);
+                TextView a = part("→ MY TOOL", true); a.setContentDescription("Send what is selected or copied to MY TOOL");
+                a.setOnClickListener(v -> { String s = sel; hidePill(); openPanel(s, null); });
+                View line = new View(this); line.setBackgroundColor(0x55FFFFFF);
+                TextView b = part("This screen", false); b.setContentDescription("Send a picture of this screen to MY TOOL");
+                b.setOnClickListener(v -> { hidePill(); h.postDelayed(this::shoot, 350); });
+                box.addView(a); box.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)); box.addView(b);
+                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
+                lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+                wm.addView(box, lp); pill = box;
+            }
+        } catch (Exception ignored) { pill = null; }
+        h.postDelayed(hide, 6000);
+    }
+
+    private void hidePill() {
+        h.removeCallbacks(hide);
+        try { if (pill != null && wm != null) wm.removeView(pill); } catch (Exception ignored) { }
+        pill = null;
+    }
+
+    private void openPanel(String text, String shot) {
+        try {
+            Intent i = new Intent(this, PanelActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            if (text != null && !text.isEmpty()) i.putExtra("text", text);
+            if (shot != null) i.putExtra("shot", shot);
+            startActivity(i);
+        } catch (Exception e) { Toast.makeText(this, "MY TOOL Basket could not open its panel", Toast.LENGTH_SHORT).show(); }
+    }
+
+    /** From the quick-settings tile: close the shade, then take the picture of what was underneath. */
+    void shootSoon() {
+        try { if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE); else performGlobalAction(GLOBAL_ACTION_BACK); } catch (Exception ignored) { }
+        h.postDelayed(this::shoot, 700);
+    }
+
+    void shoot() {
+        if (Build.VERSION.SDK_INT < 30) { Toast.makeText(this, "A picture of the screen needs Android 11 or newer", Toast.LENGTH_LONG).show(); return; }
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+                @Override public void onSuccess(ScreenshotResult r) {
+                    try {
+                        Bitmap hb = Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
+                        Bitmap sw = hb == null ? null : hb.copy(Bitmap.Config.ARGB_8888, false);
+                        try { r.getHardwareBuffer().close(); } catch (Exception ignored) { }
+                        if (sw == null) { Toast.makeText(MtAccess.this, "The screen could not be pictured", Toast.LENGTH_SHORT).show(); return; }
+                        File f = new File(Basket.dir(MtAccess.this), "screen-" + System.currentTimeMillis() + ".png");
+                        try (FileOutputStream out = new FileOutputStream(f)) { sw.compress(Bitmap.CompressFormat.PNG, 100, out); }
+                        openPanel(null, f.getAbsolutePath());
+                    } catch (Exception e) { Toast.makeText(MtAccess.this, "The screen could not be pictured", Toast.LENGTH_SHORT).show(); }
+                }
+                @Override public void onFailure(int code) { Toast.makeText(MtAccess.this, code == 3 ? "Wait a second and try again" : "This screen does not allow a picture", Toast.LENGTH_SHORT).show(); }
+            });
+        } catch (Exception e) { Toast.makeText(this, "The screen could not be pictured", Toast.LENGTH_SHORT).show(); }
+    }
+}

@@ -3,4 +3,6 @@
     <string name="app_name">MY TOOL Basket</string>
     <string name="share_label">MY TOOL basket</string>
     <string name="tile_label">MY TOOL basket</string>
+    <string name="access_sum">Shows a small “MY TOOL” button when you select or copy something</string>
+    <string name="access_desc">When you select text or tap Copy in any app, a small “MY TOOL” button appears at the edge of the screen for a few seconds. Only when you tap it does MY TOOL Basket take the selected text, what you copied, or a picture of the screen — and it asks you where it goes. Nothing is read, kept or sent unless you tap the button.</string>
 </resources>

@@ -14,6 +14,7 @@ import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
 import android.provider.OpenableColumns;
 import android.webkit.MimeTypeMap;
 
@@ -66,11 +67,31 @@ final class Basket {
 
     static int waiting(Context c) { JSONArray a = items(c); int n = 0; for (int i = 0; i < a.length(); i++) if (!a.optJSONObject(i).optBoolean("sent")) n++; return n; }
 
-    static void addText(Context c, String text, String from) {
+    static void addText(Context c, String text, String from) { addText(c, text, from, workingOn(c), ""); }
+
+    /** Orders received from MY TOOL (short names only, e.g. "074 · F42 · Window Handle"), for the panel's list. */
+    static ArrayList<String> orders(Context c) {
+        ArrayList<String> l = new ArrayList<>();
+        try { JSONArray a = new JSONArray(prefs(c).getString("orders", "[]")); for (int i = 0; i < a.length(); i++) l.add(a.optString(i)); } catch (Exception ignored) { }
+        return l;
+    }
+    static long ordersAt(Context c) { return prefs(c).getLong("ordersAt", 0); }
+    static int setOrders(Context c, String json) {
+        try { JSONArray a = new JSONArray(json), b = new JSONArray(); for (int i = 0; i < a.length() && i < 200; i++) { String s = a.optString(i, "").trim(); if (!s.isEmpty() && s.length() <= 120) b.put(s); }
+            prefs(c).edit().putString("orders", b.toString()).putLong("ordersAt", System.currentTimeMillis()).apply(); return b.length();
+        } catch (Exception e) { return -1; }
+    }
+
+    /** A picture this app made itself (the screen), already inside the basket folder. */
+    static void addOwnFile(Context c, File f, String name, String forWhat, String kind) {
+        try { JSONArray a = items(c); JSONObject o = new JSONObject(); o.put("kind", "file"); o.put("path", f.getAbsolutePath()); o.put("name", name); o.put("mime", "image/png"); o.put("size", f.length()); o.put("at", System.currentTimeMillis()); o.put("from", "screen"); o.put("for", forWhat == null ? "" : forWhat.trim()); o.put("what", kind == null ? "" : kind); a.put(o); save(c, a); } catch (Exception ignored) { }
+    }
+
+    static void addText(Context c, String text, String from, String forWhat, String kind) {
         if (text == null || text.trim().isEmpty()) return;
         try {
             JSONArray a = items(c);
-            JSONObject o = new JSONObject(); o.put("kind", "text"); o.put("text", text.trim()); o.put("at", System.currentTimeMillis()); o.put("from", from == null ? "" : from); o.put("for", workingOn(c));
+            JSONObject o = new JSONObject(); o.put("kind", "text"); o.put("text", text.trim()); o.put("at", System.currentTimeMillis()); o.put("from", from == null ? "" : from); o.put("for", forWhat == null ? "" : forWhat.trim()); o.put("what", kind == null ? "" : kind);
             a.put(o); save(c, a);
         } catch (Exception ignored) { }
     }
@@ -121,13 +142,82 @@ final class Basket {
         try { JSONArray a = items(c); for (int i = 0; i < a.length(); i++) a.optJSONObject(i).put("sent", true); save(c, a); } catch (Exception ignored) { }
     }
 
+    static boolean linked(Context c) { return !prefs(c).getString("tok", "").isEmpty() && !prefs(c).getString("gid", "").isEmpty(); }
+    static void unlink(Context c) { prefs(c).edit().remove("tok").remove("gid").apply(); }
+
+    private static String post(String gid, JSONObject body) throws Exception {
+        java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL("https://script.google.com/macros/s/" + gid + "/exec").openConnection();
+        h.setInstanceFollowRedirects(false); h.setConnectTimeout(20000); h.setReadTimeout(90000); h.setRequestMethod("POST"); h.setDoOutput(true);
+        h.setRequestProperty("Content-Type", "text/plain;charset=utf-8");
+        try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+        int code = h.getResponseCode();
+        for (int hop = 0; hop < 4 && (code == 301 || code == 302 || code == 303 || code == 307); hop++) {
+            String loc = h.getHeaderField("Location"); h.disconnect(); if (loc == null) break;
+            h = (java.net.HttpURLConnection) new java.net.URL(loc).openConnection(); h.setInstanceFollowRedirects(false); h.setConnectTimeout(20000); h.setReadTimeout(90000);
+            code = h.getResponseCode();
+        }
+        InputStream in = code >= 400 ? h.getErrorStream() : h.getInputStream();
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
+        if (in != null) while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+        h.disconnect();
+        return new String(bo.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    interface Done { void done(int sent, int failed, String why); }
+
+    /** Sends what waits straight into MY TOOL's inbox (the company data's upload door). MY TOOL does not open.
+     *  Runs off the main thread; each thing is marked as sent only after MY TOOL answered "received". */
+    static void deliver(Context ctx, Done cb) {
+        final Context c = ctx.getApplicationContext();
+        final Handler main = new Handler(android.os.Looper.getMainLooper());
+        new Thread(() -> {
+            int sent = 0, failed = 0; String why = "";
+            String tok = prefs(c).getString("tok", ""), gid = prefs(c).getString("gid", "");
+            JSONArray a = items(c);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i); if (o == null || o.optBoolean("sent")) continue;
+                try {
+                    String f = o.optString("for", ""), what = o.optString("what", "");
+                    JSONObject b = new JSONObject(); b.put("op", "supplierUpload"); b.put("tok", tok); b.put("kind", what);
+                    String head = (f.isEmpty() ? "" : "For " + f) + (what.isEmpty() ? "" : (f.isEmpty() ? "" : " · ") + what);
+                    if ("file".equals(o.optString("kind"))) {
+                        File file = new File(o.optString("path")); if (!file.exists()) { o.put("sent", true); continue; }
+                        byte[] bytes = new byte[(int) file.length()];
+                        try (InputStream in = new java.io.FileInputStream(file)) { int off = 0, n; while (off < bytes.length && (n = in.read(bytes, off, bytes.length - off)) > 0) off += n; }
+                        b.put("name", o.optString("name", file.getName())); b.put("mime", o.optString("mime", "application/octet-stream")); b.put("b64", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)); b.put("note", head);
+                    } else {
+                        String t = o.optString("text"); String first = t.replaceAll("[\\s]+", " ").trim(); if (first.length() > 40) first = first.substring(0, 40);
+                        b.put("name", ("NOTE " + (f.isEmpty() ? "" : f.replaceAll("[^A-Za-z0-9 ]", " ").trim() + " ") + first).replaceAll("[\\\\/:*?\"<>|]", "_").trim() + ".txt"); b.put("mime", "text/plain");
+                        b.put("b64", android.util.Base64.encodeToString(((head.isEmpty() ? "" : head + "\n") + t + "\n").getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP));
+                        String note = (head.isEmpty() ? "" : head + ": ") + t.replaceAll("[\\s]+", " "); b.put("note", note.length() > 290 ? note.substring(0, 290) : note);
+                    }
+                    JSONObject r = new JSONObject(post(gid, b));
+                    if (r.optBoolean("ok")) { o.put("sent", true); o.remove("err"); sent++; }
+                    else { failed++; why = r.optString("error", "MY TOOL did not accept it"); o.put("err", why); }
+                } catch (Exception e) { failed++; why = "No connection to MY TOOL — it stays in the basket"; try { o.put("err", why); } catch (Exception ignored) { } }
+            }
+            save(c, a);
+            final int s = sent, f = failed; final String w = why;
+            main.post(() -> { if (cb != null) cb.done(s, f, w); });
+        }).start();
+    }
+
+    /** One call for every "Send": straight into MY TOOL when the phone is connected, else through the phone's Share. */
+    static void sendAny(Context ctx) {
+        final Context c = ctx.getApplicationContext();
+        if (!linked(c)) { if (!send(c)) android.widget.Toast.makeText(c, "Could not open MY TOOL — it stays in the basket", android.widget.Toast.LENGTH_LONG).show(); return; }
+        android.widget.Toast.makeText(c, "Sending to MY TOOL…", android.widget.Toast.LENGTH_SHORT).show();
+        deliver(c, (s, f, w) -> android.widget.Toast.makeText(c, f == 0 ? (s == 1 ? "Sent to MY TOOL ✓" : s + " sent to MY TOOL ✓") : (s > 0 ? s + " sent · " : "") + f + " not sent: " + w, android.widget.Toast.LENGTH_LONG).show());
+    }
+
     /** Hands everything that waits to MY TOOL (the installed web app), or to the phone's share list when it cannot be found. */
     static boolean send(Context c) {
         JSONArray a = items(c);
         ArrayList<Uri> files = new ArrayList<>(); StringBuilder text = new StringBuilder(); String mime = null;
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i); if (o.optBoolean("sent")) continue;
-            String f = o.optString("for", "");
+            String f = o.optString("for", ""); String what = o.optString("what", "");
+            if (!what.isEmpty()) f = f.isEmpty() ? what : f + " · " + what;
             if ("file".equals(o.optString("kind"))) {
                 File file = new File(o.optString("path")); if (!file.exists()) continue;
                 files.add(FileProvider.getUriForFile(c, AUTH, file));
@@ -188,7 +278,7 @@ final class Basket {
             ch.setShowBadge(false); nm.createNotificationChannel(ch);
             int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
             PendingIntent open = PendingIntent.getActivity(c, 1, new Intent(c, MainActivity.class), fl);
-            PendingIntent send = PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class).putExtra("send", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), fl);
+            PendingIntent send = linked(c) ? PendingIntent.getBroadcast(c, 4, new Intent(c, ActionReceiver.class).setAction("send"), fl) : PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class).putExtra("send", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), fl);
             PendingIntent clear = PendingIntent.getBroadcast(c, 3, new Intent(c, ActionReceiver.class).setAction("clear"), fl);
             String w = workingOn(c);
             Notification.Builder b = new Notification.Builder(c, CH).setSmallIcon(R.drawable.ic_stat)

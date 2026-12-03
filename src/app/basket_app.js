@@ -12,7 +12,12 @@ function bkOpen(){document.getElementById("bkwin")?.remove();const w=document.cr
  ${step(2,"Open the download page on the phone","Tap the file MYTOOL-Basket.apk, then Open › Install. The first time Android asks to allow Chrome to install apps — allow it for this once.")}
  ${step(3,"Open “MY TOOL Basket” once","Allow its notification (one quiet line while something waits). Optional: add its tile to the quick-settings panel (pull down › edit › MY TOOL basket).")}
  <div class="ixbar" style="margin-top:10px"><a class="btn pri" href="${BK_URL}" target="_blank" rel="noopener">Open the download page</a><button type="button" class="btn" data-bk="copy">Copy the link</button></div></div>
+ <div class="ppsec"><h3 style="margin:0 0 8px">Connect (once, on the phone)</h3>
+ ${step(4,"Open MY TOOL on the phone and press Connect","The helper then sends straight into MY TOOL's inbox — MY TOOL does not have to open. It also gets the short names of your open orders to choose from.")}
+ <div class="ixbar" style="margin-top:10px"><button type="button" class="btn pri" data-bk="connect">Connect this phone</button><button type="button" class="btn" data-bk="orders">Send my open orders to the phone again</button></div>
+ <p class="status">What the phone sends waits in Home › “From suppliers — to check” under “My phone”, with MY TOOL's recommendation. Nothing enters a record without your Yes.</p></div>
  <div class="ppsec"><h3 style="margin:0 0 8px">Use</h3>
+ ${step("→","The button on the screen","Switch it on in the helper (Accessibility). Select text or tap Copy in WhatsApp, WeChat, anywhere: “→ MY TOOL” shows at the edge. Tap it, choose the order and what it is. “This screen” sends a picture of what you see.")}
  ${step("→","Share › “MY TOOL basket”","From any app: a photo, a PDF, several files, a link, a message.")}
  ${step("→","Select text › “MY TOOL basket”","In the little menu that appears over selected text (under ⋮ on some phones).")}
  ${step("→","Working on","Type an order such as 074 in the helper: it travels with everything you add until you clear it.")}
@@ -20,7 +25,26 @@ function bkOpen(){document.getElementById("bkwin")?.remove();const w=document.cr
  ${step("→","Send to MY TOOL","MY TOOL opens with “Shared to MY TOOL” and suggests where each thing goes.")}</div>
  <p class="status">iPhone: there is no helper app. Use Safari › Share on a file or photo, or open MY TOOL and use Import / Documents.</p></div>`;
  document.body.appendChild(w)}
-document.addEventListener("click",e=>{const b=e.target.closest("[data-bk]");if(!b)return;if(b.dataset.bk==="close")document.getElementById("bkwin")?.remove();if(b.dataset.bk==="copy"){try{navigator.clipboard.writeText(BK_URL);toast("Link copied")}catch(_){toast(BK_URL)}}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-bk]");if(!b)return;if(b.dataset.bk==="close")document.getElementById("bkwin")?.remove();if(b.dataset.bk==="connect")bkConnect();if(b.dataset.bk==="orders")bkSendOrders();if(b.dataset.bk==="copy"){try{navigator.clipboard.writeText(BK_URL);toast("Link copied")}catch(_){toast(BK_URL)}}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.getElementById("bkwin")&&!document.getElementById("ccask"))document.getElementById("bkwin").remove()});
+/* ---- the phone sends straight into the company inbox (owner, 4 Dec 2026: "without the tool coming to the front") ----
+   The helper uses the SAME door a supplier's upload link uses: a secret link that can only drop files into "MY TOOL – INBOX".
+   It reads nothing. What arrives waits in "From suppliers — to check" with MY TOOL's recommendation; nothing enters a record
+   without a Yes. The link belongs to a party "My phone"; the Owner can switch it off there like any upload link. */
+const BK_PARTY="My phone";
+function bkParty(){return live(D.parties||[]).find(p=>p.phoneHelper||norm(p.name)===norm(BK_PARTY))}
+function bkOrders(){return live(D.purchases||[]).filter(p=>!["closed","cancelled"].includes(p.status)).sort((a,b)=>String(b.no).localeCompare(String(a.no))).slice(0,80).map(p=>{try{return refLine(p).split(" · ").slice(0,3).join(" · ")}catch(_){return p.no}})}
+async function bkConnect(){if(!S.isOwner){toast("Only an Owner can connect a phone");return}const gid=slGwId();if(!gid){toast("Connecting a phone needs the company data (not available in this copy)");return}
+ let p=bkParty();const had=p&&p.upload&&p.upload.on!==false&&p.upload.t;
+ const a=await ccAsk({title:"Connect this phone?",lines:[had?"This phone helper link is already made — the same link is sent to the phone again.":"A party “My phone” is made with its own upload link (like a supplier's link, 365 days, 200 things a day).","The link and the short names of your open orders go to the MY TOOL Basket app on THIS phone."],result:["From then on the helper drops what you send into the inbox “From suppliers — to check”. It can read nothing.","You can switch the link off any time: Suppliers › Upload links › My phone."],yes:"Yes, connect",no:"Not now"});if(a!=="yes")return;
+ if(!p){const types=(typeof listDef==="function"?(listDef("partyType")||[]).map(t=>t.id||t.k||t):[])||[];const type=["other","inspector","customs"].find(t=>types.includes(t))||types.find(t=>t!=="supplier"&&t!=="forwarder")||"supplier";const code=partyCode(type);
+  await writeDoc("parties",code,{code,type,name:BK_PARTY,phoneHelper:true,status:"active",tags:[],links:[],docs:{},notes:"The Owner's phone helper (MY TOOL Basket). Not a supplier — it only owns the phone's upload link."},"My phone added (phone helper)");p=(D.parties||[]).find(d=>d.code===code)}
+ if(!p){toast("Could not make the party");return}
+ let tok=had?p.upload.t:null;if(!tok){tok=slTok();const h=await slHash(tok);const up={h,t:tok,on:true,days:365,exp:addDays(today(),365),max:200,orders:false,quiet:true,made:nowIso(),by:uid||"local"};if(await updateDoc("parties",p.id||p.code,{upload:up},"My phone: helper link made")===false)return}
+ const url="mytoolbasket://link?u="+encodeURIComponent(tok)+"&g="+encodeURIComponent(gid)+"&d="+encodeURIComponent(JSON.stringify(bkOrders()));
+ S.bkUrl=url;try{location.href=url}catch(_){}toast("If the helper did not open: install MY TOOL Basket first, then press Connect again")}
+function bkSendOrders(){const url="mytoolbasket://orders?d="+encodeURIComponent(JSON.stringify(bkOrders()));try{location.href=url}catch(_){}}
+/* "For 074" written by the helper (the order chosen on the phone) outranks every guess */
+dbRank=(function(orig){return function(f){const r=orig.apply(this,arguments);try{const txt=[f&&f.note,f&&f.text,f&&f.name].filter(Boolean).join(" ");const m=/\bFor\s+#?(\d{1,4})\b/.exec(txt);if(m&&r&&r.list){const n=String(+m[1]).padStart(3,"0");const p=live(D.purchases||[]).find(x=>refNum(x)===n);if(p){const why="for "+n+" — chosen on the phone";let e=r.list.find(o=>o.col==="purchases"&&o.id===p.no);if(e){e.s=Math.max(e.s,60);e.why=[why,...(e.why||[]).filter(w=>w!==why)]}else{e={col:"purchases",id:p.no,s:60,why:[why]};r.list.push(e)}r.list.sort((a,b)=>b.s-a.s);r.list.forEach(o=>{o.pct=Math.max(5,Math.min(99,Math.round(o.s)));if(!o.label){const x=docOf(o.col,o.id);o.label=x?dbLabel(o.col,x):o.id}})}}}catch(_){}return r}})(dbRank);
 chRegister({k:"basketapp",title:"Phone helper app (Android): MY TOOL Basket",hint:"Collect screenshots, files and text on the phone and send them to MY TOOL together — download and how to use",page:"import",words:"phone mobile android app apk basket helper agent whatsapp wechat alibaba share screenshot collect install download tile notification",when:()=>true,run:()=>bkOpen()});
 (function(){try{const st=document.createElement("style");st.textContent=`.bkstep{display:flex;gap:12px;align-items:flex-start;padding:8px 0}.bkstep .d2n{margin-top:2px}`;document.head.appendChild(st)}catch(_){}})();

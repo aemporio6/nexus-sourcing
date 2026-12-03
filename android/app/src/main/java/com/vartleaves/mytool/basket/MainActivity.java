@@ -34,6 +34,8 @@ public class MainActivity extends Activity {
     private LinearLayout list;
     private TextView head;
     private Button sendBtn;
+    private TextView accState, ordState;
+    private Button accBtn;
 
     private int dp(int v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
     private TextView text(String s, int sp, boolean bold, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); t.setTextColor(color); return t; }
@@ -48,6 +50,16 @@ public class MainActivity extends Activity {
 
         head = text("", 24, true, INK); root.addView(head);
         root.addView(text("Share anything to “MY TOOL basket” from WhatsApp, WeChat, Gallery or Files — or select text and choose “MY TOOL basket”. It waits here until you send it. Nothing leaves the phone by itself.", 15, false, MUTED), lp(6));
+
+        accState = text("", 16, true, INK); root.addView(accState, lp(18));
+        root.addView(text("With the button on: select text or tap Copy in WhatsApp, WeChat or any app and a small “→ MY TOOL” button shows at the right edge for a few seconds. Tap it and choose the order. “This screen” sends a picture of what you see. It takes nothing unless you tap.", 14, false, MUTED), lp(4));
+        accBtn = new Button(this); accBtn.setMinHeight(dp(52));
+        accBtn.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Turn on the screen button")
+                .setMessage("1. In the list that opens, tap “Installed apps” (or “Downloaded apps”), then “MY TOOL Basket”, and switch it on.\n\n2. If the switch is grey and says “Restricted setting”: go to Settings › Apps › MY TOOL Basket › ⋮ (top right) › “Allow restricted settings”, then come back and switch it on.\n\nAndroid shows a strong warning for every app that asks this. This app only acts when you tap its button.")
+                .setPositiveButton("Open the settings", (d, x) -> { try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { Toast.makeText(this, "Open Settings › Accessibility yourself", Toast.LENGTH_LONG).show(); } })
+                .setNegativeButton("Not now", null).show());
+        root.addView(accBtn, lp(8));
+        ordState = text("", 14, false, MUTED); root.addView(ordState, lp(8));
 
         sendBtn = new Button(this); sendBtn.setText("Send to MY TOOL"); sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17); sendBtn.setMinHeight(dp(56));
         sendBtn.setOnClickListener(v -> doSend()); root.addView(sendBtn, lp(18));
@@ -93,6 +105,7 @@ public class MainActivity extends Activity {
 
     private void doSend() {
         if (Basket.waiting(this) == 0) { Toast.makeText(this, "The basket is empty", Toast.LENGTH_SHORT).show(); return; }
+        if (Basket.linked(this)) { sendBtn.setEnabled(false); sendBtn.setText("Sending…"); Basket.deliver(this, (s, f, w) -> { Toast.makeText(this, f == 0 ? s + " sent to MY TOOL ✓" : (s > 0 ? s + " sent · " : "") + f + " not sent: " + w, Toast.LENGTH_LONG).show(); refresh(); }); return; }
         if (!Basket.send(this)) Toast.makeText(this, "Could not open MY TOOL — the things stay in the basket", Toast.LENGTH_LONG).show();
         refresh();
     }
@@ -109,6 +122,13 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         final int INK = 0xFF16202B, MUTED = 0xFF5B6673;
+        boolean on = MtAccess.inst != null;
+        try { String en = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); if (en != null && en.contains(getPackageName() + "/")) on = true; } catch (Exception ignored) { }
+        accState.setText(on ? "Screen button: ON" : "Screen button: OFF");
+        accBtn.setText(on ? "Screen button settings" : "Turn on the screen button");
+        int no = Basket.orders(this).size();
+        String link = Basket.linked(this) ? "Connected to MY TOOL: YES — things go straight into MY TOOL's inbox, MY TOOL does not open.\n" : "Connected to MY TOOL: NO — open MY TOOL on this phone › Create › “Phone helper app” › “Connect this phone”. Until then Send goes through the phone's Share.\n";
+        ordState.setText(link + (no == 0 ? "Order list: not received yet. In MY TOOL open Create › “Phone helper app” › “Send my open orders to the phone”." : "Order list: " + no + " orders, received " + DateFormat.format("d MMM HH:mm", Basket.ordersAt(this))));
         JSONArray a = Basket.items(this); int n = Basket.waiting(this);
         head.setText(n == 0 ? "Basket is empty" : n + (n == 1 ? " thing waits" : " things wait"));
         sendBtn.setEnabled(n > 0); sendBtn.setText(n > 0 ? "Send " + n + " to MY TOOL" : "Send to MY TOOL");
@@ -122,8 +142,8 @@ public class MainActivity extends Activity {
             boolean file = "file".equals(o.optString("kind"));
             String main = file ? o.optString("name") : o.optString("text"); if (main.length() > 140) main = main.substring(0, 140) + "…";
             c.addView(text(main, 16, !sent, sent ? MUTED : INK));
-            String f = o.optString("for", "");
-            String sub = (file ? "File" + (o.optLong("size") > 0 ? " · " + Math.max(1, o.optLong("size") / 1024) + " KB" : "") : "Text") + " · " + DateFormat.format("d MMM HH:mm", o.optLong("at")) + (f.isEmpty() ? "" : " · for " + f) + (sent ? " · handed to MY TOOL" : "");
+            String f = o.optString("for", ""); if (!o.optString("what", "").isEmpty()) f = f.isEmpty() ? o.optString("what") : f + " · " + o.optString("what");
+            String sub = (file ? "File" + (o.optLong("size") > 0 ? " · " + Math.max(1, o.optLong("size") / 1024) + " KB" : "") : "Text") + " · " + DateFormat.format("d MMM HH:mm", o.optLong("at")) + (f.isEmpty() ? "" : " · for " + f) + (sent ? " · sent to MY TOOL" : "") + (o.optString("err", "").isEmpty() || sent ? "" : " · NOT SENT: " + o.optString("err"));
             c.addView(text(sub, 13, false, MUTED));
             r.addView(c, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             Button x = new Button(this); x.setText("Remove"); x.setOnClickListener(v -> { Basket.remove(this, ix); refresh(); });

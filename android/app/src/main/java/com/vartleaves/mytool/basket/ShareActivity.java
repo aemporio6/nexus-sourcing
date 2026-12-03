@@ -38,12 +38,13 @@ public class ShareActivity extends Activity {
         if (kept == 0) { if (problems.length() == 0) Toast.makeText(this, "Nothing to keep", Toast.LENGTH_SHORT).show(); finish(); return; }
 
         final int n = Basket.waiting(this);
-        if (Basket.quiet(this)) { Toast.makeText(this, "Kept in the basket (" + n + ")", Toast.LENGTH_SHORT).show(); finish(); return; }
+        if (Basket.quiet(this)) {
+             Toast.makeText(this, "Kept in the basket (" + n + ")", Toast.LENGTH_SHORT).show(); finish(); return; }
         String w = Basket.workingOn(this);
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                 .setTitle(n + (n == 1 ? " thing" : " things") + " in the basket")
                 .setMessage((w.isEmpty() ? "" : "Working on " + w + ".\n") + "Send to MY TOOL now, or keep collecting and send everything together later?")
-                .setPositiveButton("Send to MY TOOL", (d, x) -> { if (!Basket.send(this)) Toast.makeText(this, "Could not open MY TOOL — the things stay in the basket", Toast.LENGTH_LONG).show(); finish(); })
+                .setPositiveButton("Send to MY TOOL", (d, x) -> { Basket.sendAny(this); finish(); })
                 .setNegativeButton("Keep collecting", (d, x) -> finish())
                 .setOnCancelListener(d -> finish())
                 .show();

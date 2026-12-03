@@ -485,7 +485,7 @@ function upFind(tok){ if(!/^[A-Za-z0-9_-]{24,80}$/.test(String(tok || ""))) retu
   var r = upLook(h); cache.put(ck, JSON.stringify(r), 120); return r; }
 function upLook(h){ var cur = readCurrent(); if(!cur) return null; var ps = cur.json.data.parties || {}, ids = Object.keys(ps);
   for(var i = 0; i < ids.length; i++){ var p = ps[ids[i]], u = p && p.upload; if(!p || p.deletedAt || !u || u.on === false || String(u.h || "").replace(/=+$/, "") !== h.replace(/=+$/, "")) continue; if(u.exp && String(u.exp) < Utilities.formatDate(new Date(), "Europe/London", "yyyy-MM-dd")) return { expired: true }; var pos = cur.json.data.purchases || {}, ord = []; if(u.orders !== false) Object.keys(pos).forEach(function(k){ var o = pos[k]; if(o && !o.deletedAt && o.party === (p.code || ids[i]) && ["closed", "cancelled", "draft"].indexOf(o.status) < 0 && ord.length < 40) ord.push({ k: o.no || k, ref: String(o.yourRef || o.no || k).slice(0, 40) }); });
-    return { code: p.code || ids[i], name: p.name || ids[i], max: +u.max || 30, orders: ord }; }
+    return { code: p.code || ids[i], name: p.name || ids[i], max: +u.max || 30, orders: ord, quiet: !!u.quiet }; }
   return null; }
 function inboxRoot(){ var it = DriveApp.getFoldersByName(INBOX_FOLDER), me = selfEmail(); while(it.hasNext()){ var f = it.next(); try{ if(f.getOwner().getEmail().toLowerCase() === me) return f; }catch(_){ return f; } } return DriveApp.createFolder(INBOX_FOLDER); }
 function upSafe(s, n){ return String(s || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/^\.+/, "").slice(0, n || 120); }
@@ -502,7 +502,7 @@ function supplierUpload(p){ p = p || {}; var who = upFind(p.tok); if(!who || who
   f.setDescription(JSON.stringify({ via: "upload link", party: who.code, po: po, kind: String(p.kind || "").replace(/[\u0000-\u001f<>]/g, " ").slice(0, 30), note: String(p.note || "").replace(/[\u0000-\u001f<>]/g, " ").slice(0, 300), at: new Date().toISOString() }));
   cache.put(k1, String(n1 + 1), 21600); cache.put(k2, String(n2 + 1), 21600);
   try{ logLine("ok supplierUpload " + who.code + " " + name + " " + bytes.length + "b"); }catch(_){}
-  notifyOwner("file:" + who.code, 60, "MY TOOL · " + who.name + " sent a file", who.name + " (" + who.code + ") sent “" + name + "”" + (p.kind ? " — " + String(p.kind).slice(0, 30) : "") + (po ? " for order " + po : "") + (p.note ? "\nNote: " + String(p.note).slice(0, 300) : "") + "\n\nOpen MY TOOL › Home › From suppliers: " + APP_URL + "\n(At most one email an hour per supplier.)");
+  if(!who.quiet) notifyOwner("file:" + who.code, 60, "MY TOOL · " + who.name + " sent a file", who.name + " (" + who.code + ") sent “" + name + "”" + (p.kind ? " — " + String(p.kind).slice(0, 30) : "") + (po ? " for order " + po : "") + (p.note ? "\nNote: " + String(p.note).slice(0, 300) : "") + "\n\nOpen MY TOOL › Home › From suppliers: " + APP_URL + "\n(At most one email an hour per supplier.)");
   return { ok: true, name: name, left: who.max - n1 - 1 }; }
 /* a file too big to send (e.g. a 400 MB inspection report): the supplier gives a download link instead (21 Nov 2026) */
 function supplierLink(p, who){ var url = String(p.link || "").trim(); if(!/^https?:\/\/[^\s<>"]{4,900}$/i.test(url)) throw new Error("Please paste a full download link (starting with https://).");
@@ -512,7 +512,7 @@ function supplierLink(p, who){ var url = String(p.link || "").trim(); if(!/^http
   var f = fo.createFile(upSafe("LINK " + nm, 110) + ".txt", url + "\n", "text/plain");
   f.setDescription(JSON.stringify({ via: "upload link", party: who.code, po: po, link: url, kind: String(p.kind || "").replace(/[\u0000-\u001f<>]/g, " ").slice(0, 30), note: String(p.note || "").replace(/[\u0000-\u001f<>]/g, " ").slice(0, 300), at: new Date().toISOString() }));
   cache.put(k1, String(n1 + 1), 21600);
-  notifyOwner("file:" + who.code, 60, "MY TOOL · " + who.name + " sent a download link", who.name + " (" + who.code + ") sent a link for a big file: " + nm + (po ? " (order " + po + ")" : "") + "\n" + url + "\n\nCheck and approve it: " + APP_URL);
+  if(!who.quiet) notifyOwner("file:" + who.code, 60, "MY TOOL · " + who.name + " sent a download link", who.name + " (" + who.code + ") sent a link for a big file: " + nm + (po ? " (order " + po + ")" : "") + "\n" + url + "\n\nCheck and approve it: " + APP_URL);
   return { ok: true, name: nm, link: true }; }
 function inboxList(){ var out = [], it = DriveApp.getFoldersByName(INBOX_FOLDER), me = selfEmail(), root = null; while(it.hasNext()){ var r = it.next(); try{ if(r.getOwner().getEmail().toLowerCase() !== me) continue; }catch(_){} root = r; break; } if(!root) return out;
   var subs = root.getFolders(); while(subs.hasNext()){ var fo = subs.next(), nm = fo.getName(); if(nm === "done" || nm === "rejected") continue; var fs = fo.getFiles(); while(fs.hasNext() && out.length < 200){ var f = fs.next(), d = {}; try{ d = JSON.parse(f.getDescription() || "{}"); }catch(_){}
