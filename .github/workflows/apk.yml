@@ -19,12 +19,12 @@ jobs:
         working-directory: android
         run: gradle --no-daemon assembleRelease
       - name: Name the file
-        run: cp android/app/build/outputs/apk/release/app-release.apk MYTOOL-Basket.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk MYTOOL-Basket-${{ github.run_number }}.apk
       - uses: actions/upload-artifact@v4
-        with: { name: MYTOOL-Basket, path: MYTOOL-Basket.apk }
+        with: { name: MYTOOL-Basket, path: "MYTOOL-Basket-*.apk" }
       - name: Put it on Releases
         if: github.ref == 'refs/heads/main'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release delete basket-latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create basket-latest MYTOOL-Basket.apk --title "MY TOOL Basket (Android) — build ${{ github.run_number }}" --notes "Open this page on the Android phone, tap MYTOOL-Basket.apk, then Install. Newer builds install over the older one."
+          gh release create basket-latest MYTOOL-Basket-${{ github.run_number }}.apk --title "MY TOOL Basket (Android) — build ${{ github.run_number }}" --notes "Open this page on the Android phone, tap the file MYTOOL-Basket-${{ github.run_number }}.apk, then Install. Newer builds install over the older one."
