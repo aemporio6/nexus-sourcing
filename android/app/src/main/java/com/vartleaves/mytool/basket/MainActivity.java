@@ -1,0 +1,135 @@
+package com.vartleaves.mytool.basket;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Typeface;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.text.format.DateFormat;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** The basket itself: what waits, how things are taken in (ask / quiet), what is being worked on, and Send. */
+public class MainActivity extends Activity {
+    private LinearLayout list;
+    private TextView head;
+    private Button sendBtn;
+
+    private int dp(int v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
+    private TextView text(String s, int sp, boolean bold, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); t.setTextColor(color); return t; }
+    private LinearLayout.LayoutParams lp(int top) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); p.topMargin = dp(top); return p; }
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        setTitle("MY TOOL Basket");
+        final int INK = 0xFF16202B, MUTED = 0xFF5B6673;
+        ScrollView sv = new ScrollView(this);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(20), dp(20), dp(20), dp(32)); sv.addView(root);
+
+        head = text("", 24, true, INK); root.addView(head);
+        root.addView(text("Share anything to “MY TOOL” from WhatsApp, WeChat, Gallery or Files — or select text and choose “MY TOOL”. It waits here until you send it. Nothing leaves the phone by itself.", 15, false, MUTED), lp(6));
+
+        sendBtn = new Button(this); sendBtn.setText("Send to MY TOOL"); sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17); sendBtn.setMinHeight(dp(56));
+        sendBtn.setOnClickListener(v -> doSend()); root.addView(sendBtn, lp(18));
+
+        LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
+        Button paste = new Button(this); paste.setText("Add what I copied"); paste.setOnClickListener(v -> addCopied());
+        Button open = new Button(this); open.setText("Open MY TOOL"); open.setOnClickListener(v -> Basket.openTool(this));
+        row.addView(paste, new LinearLayout.LayoutParams(0, dp(52), 1)); row.addView(open, new LinearLayout.LayoutParams(0, dp(52), 1)); root.addView(row, lp(8));
+
+        root.addView(text("Working on", 13, true, MUTED), lp(22));
+        final EditText work = new EditText(this); work.setHint("e.g. 074 — goes with everything you add"); work.setSingleLine(true); work.setText(Basket.workingOn(this));
+        work.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
+            public void onTextChanged(CharSequence s, int a, int c, int d) { }
+            public void afterTextChanged(Editable e) { Basket.setWorkingOn(MainActivity.this, e.toString()); }
+        });
+        root.addView(work, lp(2));
+
+        root.addView(text("When I share something", 13, true, MUTED), lp(18));
+        RadioGroup rg = new RadioGroup(this);
+        RadioButton ask = new RadioButton(this); ask.setId(View.generateViewId()); ask.setText("Ask: send now or keep collecting"); ask.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); ask.setMinHeight(dp(48));
+        RadioButton quiet = new RadioButton(this); quiet.setId(View.generateViewId()); quiet.setText("Quiet: just keep it, I send later"); quiet.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); quiet.setMinHeight(dp(48));
+        rg.addView(ask); rg.addView(quiet); rg.check(Basket.quiet(this) ? quiet.getId() : ask.getId());
+        rg.setOnCheckedChangeListener((g, id) -> Basket.setQuiet(this, id == quiet.getId()));
+        root.addView(rg, lp(2));
+
+        root.addView(text("In the basket", 13, true, MUTED), lp(22));
+        list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); root.addView(list, lp(4));
+
+        Button clear = new Button(this); clear.setText("Empty the basket");
+        clear.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Empty the basket?").setMessage("Everything in the basket is removed from this phone's basket. What was already sent to MY TOOL stays in MY TOOL.")
+                .setPositiveButton("Empty", (d, x) -> { Basket.clear(this, false); refresh(); }).setNegativeButton("No", null).show());
+        root.addView(clear, lp(16));
+
+        setContentView(sv);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 7);
+        handle(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); handle(i); }
+    private void handle(Intent i) { if (i != null && i.getBooleanExtra("send", false)) { i.removeExtra("send"); doSend(); } }
+    @Override protected void onResume() { super.onResume(); refresh(); Basket.notifyBasket(this); }
+
+    private void doSend() {
+        if (Basket.waiting(this) == 0) { Toast.makeText(this, "The basket is empty", Toast.LENGTH_SHORT).show(); return; }
+        if (!Basket.send(this)) Toast.makeText(this, "Could not open MY TOOL — the things stay in the basket", Toast.LENGTH_LONG).show();
+        refresh();
+    }
+
+    private void addCopied() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            ClipData cd = cm == null ? null : cm.getPrimaryClip();
+            CharSequence t = cd != null && cd.getItemCount() > 0 ? cd.getItemAt(0).coerceToText(this) : null;
+            if (t == null || t.toString().trim().isEmpty()) { Toast.makeText(this, "Nothing copied", Toast.LENGTH_SHORT).show(); return; }
+            Basket.addText(this, t.toString(), "copied"); refresh();
+        } catch (Exception e) { Toast.makeText(this, "Could not read what was copied", Toast.LENGTH_SHORT).show(); }
+    }
+
+    private void refresh() {
+        final int INK = 0xFF16202B, MUTED = 0xFF5B6673;
+        JSONArray a = Basket.items(this); int n = Basket.waiting(this);
+        head.setText(n == 0 ? "Basket is empty" : n + (n == 1 ? " thing waits" : " things wait"));
+        sendBtn.setEnabled(n > 0); sendBtn.setText(n > 0 ? "Send " + n + " to MY TOOL" : "Send to MY TOOL");
+        list.removeAllViews();
+        if (a.length() == 0) { list.addView(text("Nothing here yet.", 15, false, MUTED)); return; }
+        boolean anySent = false;
+        for (int i = a.length() - 1; i >= 0; i--) {
+            final int ix = i; JSONObject o = a.optJSONObject(i); boolean sent = o.optBoolean("sent"); anySent |= sent;
+            LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(0, dp(10), 0, dp(10));
+            LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
+            boolean file = "file".equals(o.optString("kind"));
+            String main = file ? o.optString("name") : o.optString("text"); if (main.length() > 140) main = main.substring(0, 140) + "…";
+            c.addView(text(main, 16, !sent, sent ? MUTED : INK));
+            String f = o.optString("for", "");
+            String sub = (file ? "File" + (o.optLong("size") > 0 ? " · " + Math.max(1, o.optLong("size") / 1024) + " KB" : "") : "Text") + " · " + DateFormat.format("d MMM HH:mm", o.optLong("at")) + (f.isEmpty() ? "" : " · for " + f) + (sent ? " · handed to MY TOOL" : "");
+            c.addView(text(sub, 13, false, MUTED));
+            r.addView(c, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            Button x = new Button(this); x.setText("Remove"); x.setOnClickListener(v -> { Basket.remove(this, ix); refresh(); });
+            r.addView(x, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+            list.addView(r);
+        }
+        if (anySent) { Button cs = new Button(this); cs.setText("Remove what was already sent"); cs.setOnClickListener(v -> { Basket.clear(this, true); refresh(); }); list.addView(cs, lp(6)); }
+    }
+}

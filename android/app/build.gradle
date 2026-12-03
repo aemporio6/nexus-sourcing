@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+def runNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as int
+android {
+    namespace 'com.vartleaves.mytool.basket'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.vartleaves.mytool.basket'
+        minSdk 26
+        targetSdk 34
+        versionCode runNo
+        versionName "1.0." + runNo
+    }
+    signingConfigs {
+        // This key only lets a newer build of this small helper app install over the older one on the same phone.
+        // It gives no access to MY TOOL, to its data or to any account.
+        release { storeFile file('../basket.keystore'); storePassword 'mytool-basket'; keyAlias 'basket'; keyPassword 'mytool-basket' }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+dependencies { implementation 'androidx.core:core:1.13.1' }
