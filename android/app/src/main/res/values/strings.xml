@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MY TOOL Basket</string>
-    <string name="share_label">MY TOOL</string>
+    <string name="share_label">MY TOOL basket</string>
     <string name="tile_label">MY TOOL basket</string>
 </resources>

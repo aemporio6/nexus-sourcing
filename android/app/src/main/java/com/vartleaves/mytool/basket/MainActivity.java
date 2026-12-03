@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(20), dp(20), dp(20), dp(32)); sv.addView(root);
 
         head = text("", 24, true, INK); root.addView(head);
-        root.addView(text("Share anything to “MY TOOL” from WhatsApp, WeChat, Gallery or Files — or select text and choose “MY TOOL”. It waits here until you send it. Nothing leaves the phone by itself.", 15, false, MUTED), lp(6));
+        root.addView(text("Share anything to “MY TOOL basket” from WhatsApp, WeChat, Gallery or Files — or select text and choose “MY TOOL basket”. It waits here until you send it. Nothing leaves the phone by itself.", 15, false, MUTED), lp(6));
 
         sendBtn = new Button(this); sendBtn.setText("Send to MY TOOL"); sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17); sendBtn.setMinHeight(dp(56));
         sendBtn.setOnClickListener(v -> doSend()); root.addView(sendBtn, lp(18));
