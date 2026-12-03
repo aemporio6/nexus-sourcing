@@ -52,13 +52,20 @@ public class MainActivity extends Activity {
         root.addView(text("Share anything to “MY TOOL basket” from WhatsApp, WeChat, Gallery or Files — or select text and choose “MY TOOL basket”. It waits here until you send it. Nothing leaves the phone by itself.", 15, false, MUTED), lp(6));
 
         accState = text("", 16, true, INK); root.addView(accState, lp(18));
-        root.addView(text("With the button on: select text or tap Copy in WhatsApp, WeChat or any app and a small “→ MY TOOL” button shows at the right edge for a few seconds. Tap it and choose the order. “This screen” sends a picture of what you see. It takes nothing unless you tap.", 14, false, MUTED), lp(4));
+        root.addView(text("With the button on: press and hold a message or photo, select text or tap Copy in WhatsApp, WeChat or any app and a small “→ MY TOOL” button shows at the right edge for a few seconds. Tap it and choose the order. “This screen” sends a picture of what you see. It takes nothing unless you tap.", 14, false, MUTED), lp(4));
         accBtn = new Button(this); accBtn.setMinHeight(dp(52));
         accBtn.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Turn on the screen button")
                 .setMessage("1. In the list that opens, tap “Installed apps” (or “Downloaded apps”), then “MY TOOL Basket”, and switch it on.\n\n2. If the switch is grey and says “Restricted setting”: go to Settings › Apps › MY TOOL Basket › ⋮ (top right) › “Allow restricted settings”, then come back and switch it on.\n\nAndroid shows a strong warning for every app that asks this. This app only acts when you tap its button.")
                 .setPositiveButton("Open the settings", (d, x) -> { try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { Toast.makeText(this, "Open Settings › Accessibility yourself", Toast.LENGTH_LONG).show(); } })
                 .setNegativeButton("Not now", null).show());
         root.addView(accBtn, lp(8));
+        Button test = new Button(this); test.setText("Test: show the button now"); test.setMinHeight(dp(48));
+        test.setOnClickListener(v -> { if (MtAccess.inst == null) Toast.makeText(this, "The screen button is not running. Switch it OFF and ON again in Accessibility › Installed apps › MY TOOL Basket.", Toast.LENGTH_LONG).show(); else { MtAccess.inst.showPill(); Toast.makeText(this, "Look at the right edge of the screen", Toast.LENGTH_SHORT).show(); } });
+        root.addView(test, lp(4));
+        android.widget.CheckBox tabBox = new android.widget.CheckBox(this); tabBox.setText("Keep a thin tab at the right edge all the time (tap it any time)"); tabBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15); tabBox.setMinHeight(dp(48));
+        tabBox.setChecked(Basket.prefs(this).getBoolean("tab", true));
+        tabBox.setOnCheckedChangeListener((b2, on) -> { Basket.prefs(this).edit().putBoolean("tab", on).apply(); if (MtAccess.inst != null) MtAccess.inst.syncTab(); });
+        root.addView(tabBox, lp(2));
         ordState = text("", 14, false, MUTED); root.addView(ordState, lp(8));
 
         sendBtn = new Button(this); sendBtn.setText("Send to MY TOOL"); sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17); sendBtn.setMinHeight(dp(56));
@@ -124,7 +131,7 @@ public class MainActivity extends Activity {
         final int INK = 0xFF16202B, MUTED = 0xFF5B6673;
         boolean on = MtAccess.inst != null;
         try { String en = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); if (en != null && en.contains(getPackageName() + "/")) on = true; } catch (Exception ignored) { }
-        accState.setText(on ? "Screen button: ON" : "Screen button: OFF");
+        accState.setText(MtAccess.inst != null ? "Screen button: ON and running" : on ? "Screen button: ON in Settings, but NOT running — switch it off and on again there" : "Screen button: OFF");
         accBtn.setText(on ? "Screen button settings" : "Turn on the screen button");
         int no = Basket.orders(this).size();
         String link = Basket.linked(this) ? "Connected to MY TOOL: YES — things go straight into MY TOOL's inbox, MY TOOL does not open.\n" : "Connected to MY TOOL: NO — open MY TOOL on this phone › Create › “Phone helper app” › “Connect this phone”. Until then Send goes through the phone's Share.\n";

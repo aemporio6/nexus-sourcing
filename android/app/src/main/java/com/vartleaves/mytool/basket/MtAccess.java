@@ -34,9 +34,9 @@ public class MtAccess extends AccessibilityService {
     private String sel = "";
     private final Runnable hide = this::hidePill;
 
-    @Override protected void onServiceConnected() { inst = this; wm = (WindowManager) getSystemService(WINDOW_SERVICE); }
-    @Override public boolean onUnbind(Intent i) { inst = null; hidePill(); return super.onUnbind(i); }
-    @Override public void onDestroy() { inst = null; hidePill(); super.onDestroy(); }
+    @Override protected void onServiceConnected() { inst = this; wm = (WindowManager) getSystemService(WINDOW_SERVICE); syncTab(); }
+    @Override public boolean onUnbind(Intent i) { inst = null; hidePill(); hideTab(); return super.onUnbind(i); }
+    @Override public void onDestroy() { inst = null; hidePill(); hideTab(); super.onDestroy(); }
     @Override public void onInterrupt() { }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
@@ -56,13 +56,17 @@ public class MtAccess extends AccessibilityService {
                     String s = full.subSequence(a, b).toString();
                     if (s.trim().length() >= 2) { sel = s; showPill(); }
                 }
+            } else if (t == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
+                /* a long press is how a message, a photo or a word gets picked in WhatsApp, WeChat, Gallery… */
+                sel = ""; showPill();
             } else if (t == AccessibilityEvent.TYPE_VIEW_CLICKED) {
                 StringBuilder sb = new StringBuilder();
                 if (e.getContentDescription() != null) sb.append(e.getContentDescription()).append(' ');
+                try { AccessibilityNodeInfo n = e.getSource(); if (n != null) { if (n.getContentDescription() != null) sb.append(n.getContentDescription()).append(' '); if (n.getText() != null && n.getText().length() <= 24) sb.append(n.getText()).append(' '); } } catch (Exception ignored) { }
                 List<CharSequence> tx = e.getText();
                 if (tx != null) for (CharSequence c : tx) if (c != null) sb.append(c).append(' ');
                 String l = sb.toString().trim().toLowerCase();
-                if (l.length() > 0 && l.length() <= 24 && (l.equals("copy") || l.startsWith("copy ") || l.contains("复制") || l.contains("拷贝") || l.equals("copy text") || l.equals("copy link"))) { sel = ""; showPill(); }
+                if (l.length() > 0 && l.length() <= 60 && (l.contains("copy") || l.contains("复制") || l.contains("拷贝"))) { sel = ""; showPill(); }
             }
         } catch (Exception ignored) { }
     }
@@ -75,8 +79,23 @@ public class MtAccess extends AccessibilityService {
         return t;
     }
 
-    private void showPill() {
-        h.removeCallbacks(hide);
+    private View tab;
+    /** A thin tab that stays at the edge (a setting in the app): one tap opens the two buttons. */
+    void syncTab() {
+        boolean want = Basket.prefs(this).getBoolean("tab", true) && Basket.prefs(this).getBoolean("pill", true);
+        if (!want || pill != null) { hideTab(); return; }
+        if (tab != null || wm == null) return;
+        try {
+            View v = new View(this); GradientDrawable bg = new GradientDrawable(); bg.setColor(0xCC1F4E79); float r = dp(8); bg.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r}); v.setBackground(bg);
+            v.setContentDescription("MY TOOL button"); v.setOnClickListener(x -> { sel = ""; showPill(); });
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(dp(14), dp(72), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL; wm.addView(v, lp); tab = v;
+        } catch (Exception ignored) { tab = null; }
+    }
+    private void hideTab() { try { if (tab != null && wm != null) wm.removeView(tab); } catch (Exception ignored) { } tab = null; }
+
+    void showPill() {
+        h.removeCallbacks(hide); hideTab();
         try {
             if (pill == null) {
                 LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
@@ -99,7 +118,7 @@ public class MtAccess extends AccessibilityService {
     private void hidePill() {
         h.removeCallbacks(hide);
         try { if (pill != null && wm != null) wm.removeView(pill); } catch (Exception ignored) { }
-        pill = null;
+        pill = null; syncTab();
     }
 
     private void openPanel(String text, String shot) {
