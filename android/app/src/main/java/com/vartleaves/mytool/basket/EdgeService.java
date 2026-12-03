@@ -48,7 +48,8 @@ public class EdgeService extends Service {
     private Uri freshShot;
     private final Runnable hide = this::hidePill;
 
-    static boolean wanted(Context c) { return Basket.prefs(c).getBoolean("edge", true) && Settings.canDrawOverlays(c); }
+    /* with the screen button (Accessibility) running, that one does the job — never two tabs */
+    static boolean wanted(Context c) { return MtAccess.inst == null && Basket.prefs(c).getBoolean("edge", true) && Settings.canDrawOverlays(c); }
     static void startIfWanted(Context c) {
         try { if (wanted(c)) { Intent i = new Intent(c, EdgeService.class); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); } } catch (Exception ignored) { }
     }

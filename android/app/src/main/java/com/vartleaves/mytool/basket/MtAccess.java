@@ -34,7 +34,7 @@ public class MtAccess extends AccessibilityService {
     private String sel = "";
     private final Runnable hide = this::hidePill;
 
-    @Override protected void onServiceConnected() { inst = this; wm = (WindowManager) getSystemService(WINDOW_SERVICE); syncTab(); }
+    @Override protected void onServiceConnected() { inst = this; wm = (WindowManager) getSystemService(WINDOW_SERVICE); EdgeService.stop(this); syncTab(); }
     @Override public boolean onUnbind(Intent i) { inst = null; hidePill(); hideTab(); return super.onUnbind(i); }
     @Override public void onDestroy() { inst = null; hidePill(); hideTab(); super.onDestroy(); }
     @Override public void onInterrupt() { }

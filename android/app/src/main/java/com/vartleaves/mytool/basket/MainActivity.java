@@ -154,8 +154,9 @@ public class MainActivity extends Activity {
         try { String en = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); if (en != null && en.contains(getPackageName() + "/")) on = true; } catch (Exception ignored) { }
         boolean ov = android.provider.Settings.canDrawOverlays(this), run = EdgeService.inst != null;
         boolean pics = checkSelfPermission(Build.VERSION.SDK_INT >= 33 ? android.Manifest.permission.READ_MEDIA_IMAGES : android.Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+        if (MtAccess.inst != null) { edgeState.setText("Edge tab: not needed — the screen button below is running"); edgeBtn.setEnabled(false); } else { edgeBtn.setEnabled(true);
         edgeState.setText(run ? "Edge tab: ON" + (pics ? "" : " — screenshots not allowed yet (turn it off and on to allow “all photos”)") : ov ? "Edge tab: OFF" : "Edge tab: OFF — needs “Appear on top”");
-        edgeBtn.setText(run ? "Turn the edge tab off" : "Turn on the edge tab");
+        edgeBtn.setText(run ? "Turn the edge tab off" : "Turn on the edge tab"); }
         boolean lite = false; try { lite = getPackageManager().getPackageInfo(getPackageName(), 0).versionName.endsWith("-lite"); } catch (Exception ignored) { }
         if (lite) { accState.setText("Screen button: not in this (lite) version"); accBtn.setEnabled(false); }
         else accState.setText(MtAccess.inst != null ? "Screen button: ON and running" : on ? "Screen button: ON in Settings, but NOT running — switch it off and on again there" : "Screen button: OFF");
