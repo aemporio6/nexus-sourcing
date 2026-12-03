@@ -96,7 +96,9 @@ public class MainActivity extends Activity {
         row.addView(paste, new LinearLayout.LayoutParams(0, dp(52), 1)); row.addView(open, new LinearLayout.LayoutParams(0, dp(52), 1)); root.addView(row, lp(8));
 
         root.addView(text("Working on", 13, true, MUTED), lp(22));
-        final EditText work = new EditText(this); work.setHint("e.g. 074 — goes with everything you add"); work.setSingleLine(true); work.setText(Basket.workingOn(this));
+        final android.widget.AutoCompleteTextView work = new android.widget.AutoCompleteTextView(this); work.setHint("Tap to choose an order, or type 074 — goes with everything you add"); work.setSingleLine(true); work.setThreshold(0); work.setText(Basket.workingOn(this));
+        work.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line, Basket.orders(this)));
+        work.setOnClickListener(v -> { try { work.showDropDown(); } catch (Exception ignored) { } });
         work.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
             public void onTextChanged(CharSequence s, int a, int c, int d) { }

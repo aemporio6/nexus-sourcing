@@ -89,7 +89,7 @@ public class PanelActivity extends Activity {
         root.addView(cap("For which order"));
         final ArrayList<String> orders = Basket.orders(this);
         final AutoCompleteTextView order = new AutoCompleteTextView(this); order.setSingleLine(true); order.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); order.setThreshold(0); order.setTextColor(INK); order.setHintTextColor(MUTED);
-        order.setHint(orders.isEmpty() ? "Type it, e.g. 074" : "Tap ▾ to choose, or type 074"); order.setAdapter(dark(orders)); order.setText(Basket.workingOn(this));
+        order.setHint(orders.isEmpty() ? "Type it, e.g. 074" : "Tap ▾ to choose, or type 074"); order.setAdapter(dark(orders)); { String g = guessOrder(text, orders); order.setText(g != null ? g : Basket.workingOn(this)); }
         LinearLayout orow = new LinearLayout(this); orow.setOrientation(LinearLayout.HORIZONTAL); orow.setGravity(Gravity.CENTER_VERTICAL);
         Button pick = small("▾ Orders"); pick.setOnClickListener(v -> { if (orders.isEmpty()) Toast.makeText(this, "No order list yet — in MY TOOL: Create › Phone helper app › Connect this phone", Toast.LENGTH_LONG).show(); else { order.setText(""); order.requestFocus(); try { order.showDropDown(); } catch (Exception ignored) { } } });
         orow.addView(order, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); orow.addView(pick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
@@ -97,7 +97,7 @@ public class PanelActivity extends Activity {
 
         root.addView(cap("What is it"));
         final Spinner kind = new Spinner(this, Spinner.MODE_DIALOG); ArrayList<String> ks = new ArrayList<>(); for (String k : KINDS) ks.add(k);
-        kind.setAdapter(dark(ks)); kind.setPrompt("What is it"); kind.setSelection(shot != null ? 0 : 8); kind.setMinimumHeight(dp(52));
+        kind.setAdapter(dark(ks)); kind.setPrompt("What is it"); kind.setSelection(shot != null ? 0 : guessKind(text)); kind.setMinimumHeight(dp(52));
         android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable(); box.setColor(0xFFFFFFFF); box.setStroke(dp(1), LINE); box.setCornerRadius(dp(8)); kind.setBackground(box);
         root.addView(kind, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
 
@@ -122,6 +122,28 @@ public class PanelActivity extends Activity {
             try { dlg.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(has -> { if (has) body.postDelayed(read, 150); }); } catch (Exception ignored) { }
             body.postDelayed(read, 500); body.postDelayed(read, 1200);
         }
+    }
+
+    /** Smart start: what the text most likely is, by plain rules (no AI). The person can always change it. */
+    static int guessKind(String t) {
+        if (t == null) return 8; String s = t.toLowerCase();
+        if (s.matches("(?s).*\\b(1z[0-9a-z]{16}|[a-z]{2}\\d{9}[a-z]{2}|yt\\d{10,}|sf\\d{10,}|\\d{12,22})\\b.*") || s.contains("tracking") || s.contains("waybill") || s.contains("awb") || s.contains("运单") || s.contains("快递") || s.contains("物流")) return 4;
+        if (s.contains("paid") || s.contains("payment") || s.contains("transfer") || s.contains("receipt") || s.contains("已付") || s.contains("付款") || s.contains("转账") || s.contains("收款")) return 0;
+        if (s.contains("invoice") || s.contains("proforma") || s.matches("(?s).*\\b(pi|ci)\\b.*") || s.contains("发票") || s.contains("形式发票")) return 1;
+        if (s.contains("packing list") || s.contains("carton") || s.contains("ctns") || s.contains("装箱")) return 2;
+        if (s.contains("inspection") || s.contains("aql") || s.contains("验货") || s.contains("质检")) return 3;
+        if (s.contains("price") || s.contains("quote") || s.contains("moq") || s.contains("报价") || s.contains("单价")) return 6;
+        return 8;
+    }
+    /** An order the text itself names: "074", "#74", "F42" (folder number) — matched against the list received from MY TOOL. */
+    static String guessOrder(String t, ArrayList<String> orders) {
+        if (t == null || orders == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)(?:order|po|#|no\\.?|for)\\s*#?0*(\\d{2,4})\\b|\\bF\\s?(\\d{1,4})\\b").matcher(t);
+        while (m.find()) {
+            if (m.group(1) != null) { String n = String.format("%03d", Integer.parseInt(m.group(1))); for (String o : orders) if (o.startsWith(n + " ")) return o; }
+            if (m.group(2) != null) { String f = "· F" + m.group(2) + " "; for (String o : orders) if (o.contains(f)) return o; }
+        }
+        return null;
     }
 
     private String clip() {

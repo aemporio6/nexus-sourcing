@@ -48,6 +48,8 @@ function ofNext(p,F){try{if(p.status==="cancelled"||p.status==="closed")return""
  else if(F.st.outstandingCur>1){t="Pay the balance";why=`${fmt(F.st.outstandingCur,cur)} still to pay`;b=B("Record the payment",`data-act="pay" data-po="${no}"`)}
  else return`<div class="ofnext done"><span class="ofnl">Next step</span><div><b>Nothing — this order is complete.</b></div></div>`;
  return`<div class="ofnext"><span class="ofnl">Next step</span><div><b>${esc(t)}</b>${why?`<small>${esc(why)}</small>`:""}</div><div class="ofnb">${b}</div></div>`}catch(e){console.warn("ofNext",e);return""}}
+/* the same next step as one short line, for lists */
+function ofNextText(p){try{const d=document.createElement("div");d.innerHTML=ofNext(p,ofFacts(p));const n=d.querySelector(".ofnext");if(!n||n.classList.contains("done"))return"";const b=n.querySelector("b"),sm=n.querySelector("small");return"Next: "+(b?b.textContent:"")+(sm&&sm.textContent?" — "+sm.textContent:"")}catch(_){return""}}
 function ofHtml(p){const F=ofFacts(p);return`<div class="ofwrap" data-raw="1"><div class="ofname"><b>${esc(refLine(p))}</b><span>${esc(refSub(p))} · record ${esc(p.no)}</span></div>${ofJourney(p,F)}${ofNext(p,F)}${ofLeft(p)}<div class="ofh">In this order's folder</div>${ofFolder(p,F)}</div>`}
 openPO=(function(orig){return function(p){const r=orig.apply(this,arguments);try{const x=docOf("purchases",typeof p==="string"?p:p&&p.no);if(x&&r&&typeof r.body==="string"&&!x.historic)r.body=ofHtml(x)+r.body}catch(e){console.warn("orderfolder",e)}return r}})(openPO);
 document.addEventListener("click",e=>{const b=e.target.closest?.("[data-of]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();const no=b.dataset.no;const a=b.dataset.of;const p=no&&docOf("purchases",no);
