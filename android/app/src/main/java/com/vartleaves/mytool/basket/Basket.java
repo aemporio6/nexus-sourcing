@@ -63,6 +63,7 @@ final class Basket {
     private static synchronized void save(Context c, JSONArray a) {
         try (OutputStream out = new FileOutputStream(index(c))) { out.write(a.toString().getBytes(StandardCharsets.UTF_8)); } catch (Exception ignored) { }
         notifyBasket(c);
+        BasketWidget.refresh(c);
     }
 
     static int waiting(Context c) { JSONArray a = items(c); int n = 0; for (int i = 0; i < a.length(); i++) if (!a.optJSONObject(i).optBoolean("sent")) n++; return n; }
@@ -140,6 +141,24 @@ final class Basket {
 
     private static void markSent(Context c) {
         try { JSONArray a = items(c); for (int i = 0; i < a.length(); i++) a.optJSONObject(i).put("sent", true); save(c, a); } catch (Exception ignored) { }
+    }
+
+    /** The newest picture whose name or folder says "screenshot", not older than maxAgeSec, copied into the basket folder. Null when there is none (or pictures are not allowed). */
+    static File lastScreenshot(Context c, int maxAgeSec) {
+        try {
+            String perm = Build.VERSION.SDK_INT >= 33 ? android.Manifest.permission.READ_MEDIA_IMAGES : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+            if (c.checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) return null;
+            Uri base = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI; Uri found = null;
+            try (Cursor q = c.getContentResolver().query(base, new String[]{"_id", "_display_name", "date_added", Build.VERSION.SDK_INT >= 29 ? "relative_path" : "_display_name"}, null, null, "date_added DESC")) {
+                int n = 0; long now = System.currentTimeMillis() / 1000;
+                while (q != null && q.moveToNext() && n++ < 8) { if (now - q.getLong(2) > maxAgeSec) break; String nm = String.valueOf(q.getString(1)).toLowerCase(), pa = String.valueOf(q.getString(3)).toLowerCase(); if (nm.contains("screenshot") || pa.contains("screenshot")) { found = android.content.ContentUris.withAppendedId(base, q.getLong(0)); break; } }
+            }
+            if (found == null) return null;
+            File f = new File(dir(c), "screen-" + System.currentTimeMillis() + ".png");
+            try (InputStream in = c.getContentResolver().openInputStream(found); OutputStream out = new FileOutputStream(f)) { byte[] b = new byte[65536]; int n; while (in != null && (n = in.read(b)) > 0) out.write(b, 0, n); }
+            if (f.length() == 0) { f.delete(); return null; }
+            return f;
+        } catch (Exception e) { return null; }
     }
 
     static boolean linked(Context c) { return !prefs(c).getString("tok", "").isEmpty() && !prefs(c).getString("gid", "").isEmpty(); }

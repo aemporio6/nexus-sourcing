@@ -54,6 +54,11 @@ public class PanelActivity extends Activity {
         super.onCreate(b);
         String text = getIntent().getStringExtra("text");
         shot = getIntent().getStringExtra("shot");
+        if (shot == null && getIntent().getBooleanExtra("lastShot", false)) {
+            File f = Basket.lastScreenshot(this, 600);
+            if (f == null) { Toast.makeText(this, "No screenshot in the last 10 minutes — take one first (and allow MY TOOL Basket to see pictures)", Toast.LENGTH_LONG).show(); finish(); return; }
+            shot = f.getAbsolutePath();
+        }
         final boolean fromClip = shot == null && (text == null || text.isEmpty());
 
         ScrollView sv = new ScrollView(this); sv.setBackgroundColor(0xFFFFFFFF);
@@ -101,6 +106,18 @@ public class PanelActivity extends Activity {
         android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable(); box.setColor(0xFFFFFFFF); box.setStroke(dp(1), LINE); box.setCornerRadius(dp(8)); kind.setBackground(box);
         root.addView(kind, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
 
+        /* the person's own AI (only when they typed a key in the app): a better first guess, never overriding what they chose */
+        final boolean[] touched = {false};
+        order.addTextChangedListener(new android.text.TextWatcher() { public void beforeTextChanged(CharSequence a, int b1, int c1, int d1) { } public void onTextChanged(CharSequence a, int b1, int c1, int d1) { if (order.hasFocus()) touched[0] = true; } public void afterTextChanged(android.text.Editable e) { } });
+        kind.setOnTouchListener((v, e) -> { touched[0] = true; return false; });
+        final TextView aiLine = new TextView(this); aiLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13); aiLine.setTextColor(MUTED); aiLine.setPadding(0, dp(6), 0, 0);
+        if (Ai.on(this) && shot == null) {
+            root.addView(aiLine);
+            final Runnable ask = () -> { String t = body.getText().toString(); if (t.trim().length() < 4) return; aiLine.setText("Asking your AI…");
+                Ai.guess(this, t, orders, (k, o, err) -> { if (isFinishing()) return; if (err != null) { aiLine.setText(err + " — using the plain guess"); return; }
+                    if (!touched[0]) { if (k >= 0) kind.setSelection(k); if (o != null) order.setText(o); aiLine.setText("Guessed by your AI — change it if it is wrong"); } else aiLine.setText(""); }); };
+            body.postDelayed(ask, fromClip ? 1500 : 300);
+        }
         final boolean linked = Basket.linked(this);
         TextView where = new TextView(this); where.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14); where.setPadding(0, dp(12), 0, 0);
         where.setTextColor(linked ? 0xFF1B6E3C : 0xFF8A4B00);

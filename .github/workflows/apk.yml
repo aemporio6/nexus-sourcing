@@ -84,4 +84,6 @@ jobs:
             adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --ez demoText true
             sleep 4
             adb shell uiautomator dump /sdcard/p2.xml && adb shell cat /sdcard/p2.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,90\}"' | head -20
+            adb shell dumpsys package com.vartleaves.mytool.basket | grep -i "BasketWidget" | head -3
+            adb shell cmd appwidget grantbind --package com.google.android.apps.nexuslauncher --user 0 || true
             adb logcat -d -s AndroidRuntime:E | tail -40

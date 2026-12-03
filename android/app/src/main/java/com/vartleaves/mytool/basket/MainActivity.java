@@ -114,6 +114,19 @@ public class MainActivity extends Activity {
         rg.setOnCheckedChangeListener((g, id) -> Basket.setQuiet(this, id == quiet.getId()));
         root.addView(rg, lp(2));
 
+        root.addView(text("Your own AI (optional)", 13, true, MUTED), lp(22));
+        root.addView(text("Without it the helper guesses by plain rules. With your own Google Gemini key it guesses better what a text is and which order it is for. The key stays only in this app on this phone. What goes to Google: the text in the panel and the short names of your open orders — never pictures. On Google's FREE plan that content may be used by Google to improve its products; on a paid plan it is not.", 14, false, MUTED), lp(4));
+        final EditText aiKey = new EditText(this); aiKey.setHint("Gemini API key (empty = off)"); aiKey.setSingleLine(true); aiKey.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); aiKey.setText(Ai.key(this));
+        root.addView(aiKey, lp(2));
+        final EditText aiModel = new EditText(this); aiModel.setHint("Model (default gemini-2.5-flash-lite)"); aiModel.setSingleLine(true); aiModel.setText(Basket.prefs(this).getString("aiModel", ""));
+        root.addView(aiModel, lp(2));
+        Button aiSave = new Button(this); aiSave.setText("Save and test the AI"); aiSave.setAllCaps(false); aiSave.setMinHeight(dp(48));
+        aiSave.setOnClickListener(v -> { Basket.prefs(this).edit().putString("aiKey", aiKey.getText().toString().trim()).putString("aiModel", aiModel.getText().toString().trim()).apply();
+            if (!Ai.on(this)) { Toast.makeText(this, "AI is off — plain rules are used", Toast.LENGTH_SHORT).show(); return; }
+            Toast.makeText(this, "Asking…", Toast.LENGTH_SHORT).show();
+            Ai.guess(this, "Tracking number for your goods: 1Z999AA10123456784, shipped today", Basket.orders(this), (k, o, err) -> Toast.makeText(this, err != null ? err : k == 4 ? "The AI works ✓ (it said: Freight / tracking number)" : "The AI answered, but oddly (kind " + k + ") — it will still only be a first guess", Toast.LENGTH_LONG).show()); });
+        root.addView(aiSave, lp(2));
+        root.addView(text("Widget: press and hold an empty place on the home screen › Widgets › MY TOOL Basket.", 14, false, MUTED), lp(14));
         root.addView(text("In the basket", 13, true, MUTED), lp(22));
         list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); root.addView(list, lp(4));
 

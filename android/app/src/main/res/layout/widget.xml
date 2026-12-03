@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:background="@drawable/widget_bg" android:padding="6dp" android:gravity="center_vertical">
+    <TextView android:id="@+id/w_count" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="64dp" android:gravity="center" android:paddingLeft="10dp" android:paddingRight="10dp" android:text="MY TOOL" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+    <TextView android:id="@+id/w_copy" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginLeft="4dp" android:gravity="center" android:background="@drawable/widget_btn" android:text="Copied →" android:textColor="#16202B" android:textSize="14sp" android:textStyle="bold" />
+    <TextView android:id="@+id/w_shot" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginLeft="6dp" android:gravity="center" android:background="@drawable/widget_btn" android:text="Screenshot →" android:textColor="#16202B" android:textSize="14sp" android:textStyle="bold" />
+</LinearLayout>
