@@ -19,7 +19,9 @@ jobs:
         working-directory: android
         run: gradle --no-daemon assembleRelease
       - name: Name the file
-        run: cp android/app/build/outputs/apk/release/app-release.apk MYTOOL-Basket-${{ github.run_number }}.apk
+        run: |
+          cp android/app/build/outputs/apk/full/release/app-full-release.apk MYTOOL-Basket-${{ github.run_number }}.apk
+          cp android/app/build/outputs/apk/lite/release/app-lite-release.apk MYTOOL-Basket-${{ github.run_number }}-lite.apk
       - uses: actions/upload-artifact@v4
         with: { name: MYTOOL-Basket, path: "MYTOOL-Basket-*.apk" }
       - name: Put it on Releases
@@ -27,7 +29,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release delete basket-latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create basket-latest MYTOOL-Basket-${{ github.run_number }}.apk --title "MY TOOL Basket (Android) — build ${{ github.run_number }}" --notes "Open this page on the Android phone, tap the file MYTOOL-Basket-${{ github.run_number }}.apk, then Install. Newer builds install over the older one."
+          gh release create basket-latest MYTOOL-Basket-${{ github.run_number }}.apk MYTOOL-Basket-${{ github.run_number }}-lite.apk --title "MY TOOL Basket (Android) — build ${{ github.run_number }}" --notes "Open this page on the Android phone, tap the file MYTOOL-Basket-${{ github.run_number }}.apk, then Install. Newer builds install over the older one."
   try:
     # Installs the built file on an Android emulator and starts it, so a file that cannot be installed is caught here.
     needs: build
@@ -43,8 +45,8 @@ jobs:
       - name: Check the file
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
-          $BT/apksigner verify --verbose --print-certs MYTOOL-Basket-*.apk | head -12
-          $BT/aapt2 dump badging MYTOOL-Basket-*.apk | head -12
+          $BT/apksigner verify --verbose --print-certs MYTOOL-Basket-${{ github.run_number }}.apk | head -12
+          $BT/aapt2 dump badging MYTOOL-Basket-${{ github.run_number }}.apk | head -12
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -52,7 +54,10 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            adb install MYTOOL-Basket-*.apk
+            adb install MYTOOL-Basket-${{ github.run_number }}-lite.apk
+            adb shell am start -n com.vartleaves.mytool.basket/.MainActivity
+            sleep 3
+            adb install -r MYTOOL-Basket-${{ github.run_number }}.apk
             adb shell am start -n com.vartleaves.mytool.basket/.MainActivity
             sleep 4
             adb shell settings put secure enabled_accessibility_services com.vartleaves.mytool.basket/com.vartleaves.mytool.basket.MtAccess

@@ -131,7 +131,9 @@ public class MainActivity extends Activity {
         final int INK = 0xFF16202B, MUTED = 0xFF5B6673;
         boolean on = MtAccess.inst != null;
         try { String en = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); if (en != null && en.contains(getPackageName() + "/")) on = true; } catch (Exception ignored) { }
-        accState.setText(MtAccess.inst != null ? "Screen button: ON and running" : on ? "Screen button: ON in Settings, but NOT running — switch it off and on again there" : "Screen button: OFF");
+        boolean lite = false; try { lite = getPackageManager().getPackageInfo(getPackageName(), 0).versionName.endsWith("-lite"); } catch (Exception ignored) { }
+        if (lite) { accState.setText("Screen button: not in this (lite) version"); accBtn.setEnabled(false); }
+        else accState.setText(MtAccess.inst != null ? "Screen button: ON and running" : on ? "Screen button: ON in Settings, but NOT running — switch it off and on again there" : "Screen button: OFF");
         accBtn.setText(on ? "Screen button settings" : "Turn on the screen button");
         int no = Basket.orders(this).size();
         String link = Basket.linked(this) ? "Connected to MY TOOL: YES — things go straight into MY TOOL's inbox, MY TOOL does not open.\n" : "Connected to MY TOOL: NO — open MY TOOL on this phone › Create › “Phone helper app” › “Connect this phone”. Until then Send goes through the phone's Share.\n";

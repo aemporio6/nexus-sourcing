@@ -15,6 +15,8 @@ android {
         // It gives no access to MY TOOL, to its data or to any account.
         release { storeFile file('../basket.keystore'); storePassword 'mytool-basket'; keyAlias 'basket'; keyPassword 'mytool-basket' }
     }
+    flavorDimensions 'kind'
+    productFlavors { full { dimension 'kind' }; lite { dimension 'kind'; versionNameSuffix '-lite' } }
     buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     lint { abortOnError false; checkReleaseBuilds false }
