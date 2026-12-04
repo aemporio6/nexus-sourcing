@@ -10319,7 +10319,7 @@ function bkTarget(f){const m=/\bFor\s+#?0*(\d{1,4})\b/.exec(String(f.note||""));
  const kind=String(f.kind||"").toLowerCase();if(/freight|tracking/.test(kind)){const sh=live(D.shipments||[]).filter(s=>s.status!=="cancelled"&&dbOrderOf("shipments",s).includes(p.no));if(sh.length===1)return{col:"shipments",id:sh[0].no,po:p}}return{col:"purchases",id:p.no,po:p}}
 async function bkPlace(list){if(!S.isOwner||S._bkPlacing||!Array.isArray(list))return 0;const todo=list.filter(f=>bkPhoneItem(f)&&bkTarget(f));if(!todo.length)return 0;S._bkPlacing=true;let n=0;const done=[];
  try{for(const f of todo){const t=bkTarget(f);const rec=docOf(t.col,t.id);if(!rec)continue;try{const r=await MYTOOL.gwCall("inboxDone",{id:f.id,attach:true,to:t.col+":"+t.id});const url=r.url||f.link;if(!url)continue;
-   const kind=String(f.kind||"").trim()||"From the phone";const text=String(f.note||"").replace(/^For\s+[^:·]*(?:·\s*[^:]*)?:\s*/,"").trim();const label=`${kind}${text&&!/^For /.test(text)?": "+text.slice(0,80):""} (from the phone)`;
+   const kind=String(f.kind||"").trim()||"From the phone";let text=String(f.note||"").replace(/^For\s+#?\w+/,"");if(f.kind)text=text.replace(new RegExp("^\\s*·\\s*"+String(f.kind).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")),"");text=text.replace(/^[\s·:—-]+/,"").trim();const label=`${kind}${text?": "+text.slice(0,80):""} (from the phone)`;
    const key=rec.no||rec.id;const links=(rec.links||[]).concat([{label,url,from:"phone",party:f.party,by:uid||"",at:nowIso(),kind}]);await updateDoc(t.col,key,{links},`${label} put on ${key} — sent from the phone`);
    try{logEv("phone",t.col,key,`From the phone: ${label} → ${key}`)}catch(_){}try{if(typeof ccNote==="function")ccNote(key,label,"from the phone")}catch(_){}n++;done.push(f.id);
   }catch(e){console.warn("phone place",e)}}}finally{S._bkPlacing=false}
@@ -10397,6 +10397,24 @@ chRegister({k:"iphone",title:"Send from an iPhone (how to)",hint:"Screenshots, f
 .actab{width:100%;border-collapse:collapse;font-size:14.5px;min-width:560px}.actab th{text-align:left;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line)}.actab td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}.actab .num{text-align:right;white-space:nowrap}.actab small{display:block;color:var(--muted);font-size:12.5px;font-weight:400;white-space:normal}.actab tr[data-acrec]{cursor:pointer}.actab tr[data-acrec]:hover{background:var(--hover)}.acdue{color:var(--warn);font-weight:700}
 .acwk{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--panel)}.acwk summary{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;cursor:pointer}.acwi{display:flex;gap:12px;padding:9px 14px;border-top:1px solid var(--line);font-size:14px}.acwi>span:first-child{color:var(--muted);flex:0 0 78px}.acwi>div{flex:1;min-width:0}.acwi[data-acrec]{cursor:pointer}
 .d2who{padding:12px 20px;border-top:1px solid var(--line);font-size:14px}.acnav .d2n{border-style:dashed}`;document.head.appendChild(st)}catch(_){}})();
+
+/* ---------- Nothing stops silently (4 Dec 2026) ----------
+   The phone Connect failed after "Yes, connect" without a word: the work behind a button threw an error that nobody caught, so
+   nothing happened and nothing was said. This net catches ANY such error, in every module, old and new: a bar at the bottom says
+   that the step stopped, in which part and with what message, and that nothing more was done. It is also written to the Activity
+   log (kind "error"), so it can be looked at later. The same message is shown once per minute at most. */
+/* create: no entry of its own — it watches every button */
+const SF={seen:{},shown:0};
+function sfShow(msg,where){try{if(!S||!S.ready)return;const k=String(msg).slice(0,140);const now=Date.now();if(SF.seen[k]&&now-SF.seen[k]<60000)return;SF.seen[k]=now;
+ let b=document.getElementById("sfbar");if(!b){b=document.createElement("div");b.id="sfbar";b.setAttribute("role","alert");document.body.appendChild(b)}
+ b.innerHTML=`<div><b>That step stopped — nothing more was done.</b><div class="sfm">${esc(k)}${where?` <span class="sfw">(${esc(where)})</span>`:""}</div><div class="sfh">Try it once more. If it stops again, tell support this line — it is also in the Activity log.</div></div><button type="button" class="btn sm" data-sf="close">Close</button>`;b.hidden=false;SF.shown++;
+ try{if(typeof logEv==="function"&&!SF.logging){SF.logging=true;Promise.resolve(logEv("error","setup","error",`Stopped: ${k}${where?" ("+where+")":""}`)).catch(()=>{}).finally(()=>{SF.logging=false})}}catch(_){SF.logging=false}}catch(_){}}
+function sfWhere(stack){try{const m=/\bat\s+(?:async\s+)?([A-Za-z_$][\w$]*)/.exec(String(stack||""));return m?m[1]:""}catch(_){return""}}
+function sfBenign(m){return/ResizeObserver|AbortError|The user aborted|Script error\.?$|cancelled|canceled|Sign-in (was cancelled|window closed)|Load failed|NetworkError when attempting|Failed to fetch/i.test(String(m||""))}
+window.addEventListener("unhandledrejection",e=>{try{const r=e.reason;const m=r&&r.message||String(r||"");if(sfBenign(m))return;sfShow(m,sfWhere(r&&r.stack))}catch(_){}});
+window.addEventListener("error",e=>{try{const m=e&&(e.message||(e.error&&e.error.message))||"";if(!m||sfBenign(m))return;if(e.filename&&!/index\.html|\/$|mytool/i.test(e.filename))return;sfShow(m,sfWhere(e.error&&e.error.stack))}catch(_){}});
+document.addEventListener("click",e=>{if(e.target.closest?.('[data-sf="close"]')){const b=document.getElementById("sfbar");if(b)b.hidden=true}});
+(function(){try{const st=document.createElement("style");st.textContent=`#sfbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:90;display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:var(--panel);color:var(--fg);border:2px solid var(--bad,#b3261e);box-shadow:0 8px 30px rgba(0,0,0,.18);max-width:760px;margin:0 auto}#sfbar>div{flex:1;min-width:0}#sfbar .sfm{font-family:ui-monospace,monospace;font-size:13px;margin:4px 0;word-break:break-word}#sfbar .sfw{color:var(--muted)}#sfbar .sfh{color:var(--muted);font-size:13px}#sfbar[hidden]{display:none}@media(max-width:760px){#sfbar{bottom:76px}}`;document.head.appendChild(st)}catch(_){}})();
 
 /* ---------- Create: clear sections in a fixed order (owner, 21 Nov 2026) ----------
    Create had grown: "Settings" held 27 entries (imports, calculator, three older entries for giving access …), an empty "Home"
@@ -10685,5 +10703,5 @@ async function ensureSetup(){try{if(!D.setup||!can("setup"))return;const ps=list
 boot();
 
 </script>
-<script>window.MYTOOL_VERSION='4a1a55962e';if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const d=document.createElement('div');d.id='mt_upd';d.innerHTML='<b>New version of MY TOOL is ready</b> <button type="button">Reload</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}})});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{})}</script>
+<script>window.MYTOOL_VERSION='6b0ab60ead';if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const d=document.createElement('div');d.id='mt_upd';d.innerHTML='<b>New version of MY TOOL is ready</b> <button type="button">Reload</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}})});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{})}</script>
 </body></html>

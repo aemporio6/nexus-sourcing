@@ -485,7 +485,7 @@ function upFind(tok){ if(!/^[A-Za-z0-9_-]{24,80}$/.test(String(tok || ""))) retu
   var r = upLook(h); cache.put(ck, JSON.stringify(r), 120); return r; }
 function upLook(h){ var cur = readCurrent(); if(!cur) return null; var ps = cur.json.data.parties || {}, ids = Object.keys(ps);
   for(var i = 0; i < ids.length; i++){ var p = ps[ids[i]], u = p && p.upload; if(!p || p.deletedAt || !u || u.on === false || String(u.h || "").replace(/=+$/, "") !== h.replace(/=+$/, "")) continue; if(u.exp && String(u.exp) < Utilities.formatDate(new Date(), "Europe/London", "yyyy-MM-dd")) return { expired: true }; var pos = cur.json.data.purchases || {}, ord = []; if(u.orders !== false) Object.keys(pos).forEach(function(k){ var o = pos[k]; if(o && !o.deletedAt && o.party === (p.code || ids[i]) && ["closed", "cancelled", "draft"].indexOf(o.status) < 0 && ord.length < 40) ord.push({ k: o.no || k, ref: String(o.yourRef || o.no || k).slice(0, 40) }); });
-    return { code: p.code || ids[i], name: p.name || ids[i], max: +u.max || 30, orders: ord, quiet: !!u.quiet }; }
+    return { code: p.code || ids[i], name: p.name || ids[i], max: +u.max || 30, orders: ord, quiet: !!u.quiet, phone: !!p.phoneHelper }; }
   return null; }
 function inboxRoot(){ var it = DriveApp.getFoldersByName(INBOX_FOLDER), me = selfEmail(); while(it.hasNext()){ var f = it.next(); try{ if(f.getOwner().getEmail().toLowerCase() === me) return f; }catch(_){ return f; } } return DriveApp.createFolder(INBOX_FOLDER); }
 function upSafe(s, n){ return String(s || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/^\.+/, "").slice(0, n || 120); }
@@ -502,8 +502,37 @@ function supplierUpload(p){ p = p || {}; var who = upFind(p.tok); if(!who || who
   f.setDescription(JSON.stringify({ via: "upload link", party: who.code, po: po, kind: String(p.kind || "").replace(/[\u0000-\u001f<>]/g, " ").slice(0, 30), note: String(p.note || "").replace(/[\u0000-\u001f<>]/g, " ").slice(0, 300), at: new Date().toISOString() }));
   cache.put(k1, String(n1 + 1), 21600); cache.put(k2, String(n2 + 1), 21600);
   try{ logLine("ok supplierUpload " + who.code + " " + name + " " + bytes.length + "b"); }catch(_){}
+  if(who.phone){ try{ var placed = phonePlace(f, String(p.note || ""), String(p.kind || ""), f.getUrl()); if(placed) return { ok: true, name: name, placed: placed, left: who.max - n1 - 1 }; }catch(pe){ try{ logLine("phonePlace " + pe); }catch(_){} } }
   if(!who.quiet) notifyOwner("file:" + who.code, 60, "MY TOOL · " + who.name + " sent a file", who.name + " (" + who.code + ") sent “" + name + "”" + (p.kind ? " — " + String(p.kind).slice(0, 30) : "") + (po ? " for order " + po : "") + (p.note ? "\nNote: " + String(p.note).slice(0, 300) : "") + "\n\nOpen MY TOOL › Home › From suppliers: " + APP_URL + "\n(At most one email an hour per supplier.)");
   return { ok: true, name: name, left: who.max - n1 - 1 }; }
+/* the Owner's phone helper (4 Dec 2026): what the phone sends WITH an order chosen ("For 074 · Payment receipt") goes onto that order
+   right here — MY TOOL does not need to be open anywhere. The order chosen on the phone is the Owner's own decision, so nothing is
+   asked again. A tracking number goes onto the order's shipment when the order has exactly one. Anything without an order, or
+   whose order is not found, stays in the inbox as before. Returns the record it was put on, or "". */
+/* "For 074 · Payment receipt — deposit paid" → "deposit paid";  "For 074: tracking 1Z…" → "tracking 1Z…" */
+function phoneText(note, kind){ var t = String(note || "").replace(/^For\s+#?\w+/, ""); if(kind) t = t.replace(new RegExp("^\\s*·\\s*" + String(kind).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), ""); return t.replace(/^[\s·:—-]+/, "").trim(); }
+function phonePlace(f, note, kind, url){
+  var m = /\bFor\s+#?0*(\d{1,4})\b/.exec(note); if(!m) return "";
+  var want = ("000" + Number(m[1])).slice(-3), lock = LockService.getScriptLock(); if(!lock.tryLock(20000)) return "";
+  try{
+    var cur = readCurrent(); if(!cur) return ""; var d = cur.json.data || {}, pos = d.purchases || {}, key = null, best = null;
+    Object.keys(pos).forEach(function(k){ var o = pos[k]; if(!o || o.deletedAt) return; var mm = /(\d+)$/.exec(String(o.no || k)); if(!mm || ("000" + Number(mm[1])).slice(-3) !== want) return; if(!best || (best.historic && !o.historic) || String(o.date || "") > String(best.date || "")){ best = o; key = k; } });
+    if(!key) return "";
+    var col = "purchases", rk = key, rec = pos[key], no = rec.no || key;
+    if(/freight|tracking/i.test(kind)){ var shs = d.shipments || {}, hit = Object.keys(shs).filter(function(k){ var s = shs[k]; if(!s || s.deletedAt || s.status === "cancelled") return false; var ps = (s.purchases || []).map(function(x){ return typeof x === "string" ? x : (x && (x.po || x.no)); }).concat((s.lines || []).map(function(l){ return l && l.po; })); return ps.indexOf(no) >= 0; }); if(hit.length === 1){ col = "shipments"; rk = hit[0]; rec = shs[rk]; } }
+    var text = phoneText(note, kind);
+    var label = (kind || "From the phone") + (text ? ": " + text.slice(0, 80) : "") + " (from the phone)";
+    rec.links = (rec.links || []).concat([{ label: label, url: url, from: "phone", by: "phone helper", at: new Date().toISOString(), kind: kind || "" }]);
+    rec.updatedAt = new Date().toISOString(); rec.updatedBy = "phone helper";
+    var v = version(); cur.json.savedBy = "phone helper"; cur.json.savedAt = new Date().toISOString(); cur.json.gatewayVersion = v + 1;
+    var out = JSON.stringify(vaultSeal(JSON.parse(JSON.stringify(cur.json)))); cur.file.setContent(out);
+    if(cur.file.getBlob().getDataAsString().length !== out.length) return "";
+    bump();
+    var dd = {}; try{ dd = JSON.parse(f.getDescription() || "{}"); }catch(_){} dd.approved = col + ":" + (rec.no || rk); dd.decidedBy = "phone helper"; dd.decidedAt = new Date().toISOString(); f.setDescription(JSON.stringify(dd)); f.moveTo(filesFolder());
+    try{ logLine("ok phonePlace " + dd.approved); }catch(_){}
+    return col + ":" + (rec.no || rk);
+  }finally{ lock.releaseLock(); }
+}
 /* a file too big to send (e.g. a 400 MB inspection report): the supplier gives a download link instead (21 Nov 2026) */
 function supplierLink(p, who){ var url = String(p.link || "").trim(); if(!/^https?:\/\/[^\s<>"]{4,900}$/i.test(url)) throw new Error("Please paste a full download link (starting with https://).");
   var cache = CacheService.getScriptCache(), day = Utilities.formatDate(new Date(), "Europe/London", "yyyy-MM-dd"), k1 = "up:" + day + ":" + who.code, n1 = +(cache.get(k1) || 0); if(n1 >= who.max) throw new Error("Today's limit for this link is reached. Please try again tomorrow.");

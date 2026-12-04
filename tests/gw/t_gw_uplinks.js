@@ -33,4 +33,19 @@ ok(G.call({ op: "inboxDone", token: "T_VA", id: lk.id, attach: true }).status ==
 r = G.call({ op: "inboxDone", token: "T_A", id: lk.id, attach: true, to: "purchases:" + po }); ok(r.ok && r.url === "https://we.tl/t-ABC123", "the Owner approves: the link itself is what gets attached");
 const f2 = G.call({ op: "inboxList", token: "T_A" }).list.find(f => f.name === "inv2.pdf"); r = G.call({ op: "inboxDone", token: "T_A", id: f2.id, reject: "Wrong file" });
 ok(r.ok && r.rejected && !G.call({ op: "inboxList", token: "T_A" }).list.some(f => f.id === f2.id), "Reject: out of the inbox (kept in the supplier's “rejected” folder)");
+/* the Owner's phone helper: a file with an order chosen goes straight onto that order (4 Dec 2026) */
+{ const ptok = crypto.randomBytes(24).toString("base64url"), ph = crypto.createHash("sha256").update("mytool-upload:" + ptok).digest("base64url");
+  const cur = G.call({ op: "read", token: "T_A" }); const nb = clone(cur.file); nb.data.parties["OTH-9901"] = { code: "OTH-9901", id: "OTH-9901", name: "My phone", phoneHelper: true, type: "other", status: "active", upload: { h: ph, t: ptok, on: true, exp: "2099-01-01", max: 200, orders: false, quiet: true } };
+  ok(G.call({ op: "write", token: "T_A", base: cur.version, body: nb }).ok, "the phone's party and link are saved");
+  const pk = Object.keys(nb.data.purchases).filter(k => !nb.data.purchases[k].deletedAt).sort().pop(); const po3 = ("000" + Number(/(\d+)$/.exec(nb.data.purchases[pk].no || pk)[1])).slice(-3);
+  const mails0 = G.drive.mails.length;
+  let pr = G.call({ op: "supplierUpload", tok: ptok, name: "screen-1.png", mime: "image/png", b64, kind: "Payment receipt", note: `For ${po3} · Payment receipt — deposit paid` });
+  const after = G.call({ op: "read", token: "T_A" }).file.data.purchases[pk];
+  ok(pr.ok && pr.placed === "purchases:" + (nb.data.purchases[pk].no || pk) && (after.links || []).some(l => l.from === "phone" && l.label === "Payment receipt: deposit paid (from the phone)"), "phone + order chosen: the gateway puts it on the order itself (no MY TOOL open)");
+  ok(!G.call({ op: "inboxList", token: "T_A" }).list.some(f => f.name === "screen-1.png"), "it is not left waiting in the inbox");
+  ok(G.drive.mails.length === mails0, "no email for the Owner's own phone");
+  pr = G.call({ op: "supplierUpload", tok: ptok, name: "NOTE x.txt", mime: "text/plain", b64, note: "no order here" });
+  ok(pr.ok && !pr.placed && G.call({ op: "inboxList", token: "T_A" }).list.some(f => f.name === "NOTE x.txt"), "without an order it waits in the inbox as before");
+  pr = G.call({ op: "supplierUpload", tok, name: "sup.pdf", mime: "application/pdf", b64, note: `For ${po3}` });
+  ok(pr.ok && !pr.placed, "a SUPPLIER's file is never placed by itself, whatever its note says"); }
 console.log(fails ? `\n${fails} FAILED` : "\nALL PASS"); process.exit(fails ? 1 : 0);
