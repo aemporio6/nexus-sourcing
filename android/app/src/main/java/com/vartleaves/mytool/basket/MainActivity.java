@@ -83,8 +83,8 @@ public class MainActivity extends Activity {
         tabBox.setOnCheckedChangeListener((b2, on) -> { Basket.prefs(this).edit().putBoolean("tab", on).apply(); if (MtAccess.inst != null) MtAccess.inst.syncTab(); });
         root.addView(tabBox, lp(2));
         ordState = text("", 14, false, MUTED); root.addView(ordState, lp(8));
-        Button conn = new Button(this); conn.setText("Connect to MY TOOL (opens MY TOOL — press “Connect this phone” there)"); conn.setAllCaps(false); conn.setMinHeight(dp(52));
-        conn.setOnClickListener(v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Basket.TOOL_URL + "?helper=1"))); } catch (Exception e) { Toast.makeText(this, "Open mytool.vartleaves.com › Create › Phone helper app", Toast.LENGTH_LONG).show(); } });
+        Button conn = new Button(this); conn.setText("Connect to MY TOOL"); conn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17); conn.setAllCaps(false); conn.setMinHeight(dp(52));
+        conn.setOnClickListener(v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Basket.TOOL_URL + "?helper=connect"))); } catch (Exception e) { Toast.makeText(this, "Open mytool.vartleaves.com › Create › Phone helper app", Toast.LENGTH_LONG).show(); } });
         root.addView(conn, lp(4));
         Button pasteCode = new Button(this); pasteCode.setText("…or paste the connect code copied in MY TOOL"); pasteCode.setAllCaps(false); pasteCode.setMinHeight(dp(48));
         pasteCode.setOnClickListener(v -> { try { ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE); ClipData cd = cm == null ? null : cm.getPrimaryClip(); CharSequence t = cd != null && cd.getItemCount() > 0 ? cd.getItemAt(0).coerceToText(this) : null;
@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
             startActivity(new Intent(this, PanelActivity.class).putExtra("shot", f.getAbsolutePath())); } catch (Exception ignored) { } }
         if (i != null && i.getBooleanExtra("demoText", false)) { i.removeExtra("demoText"); startActivity(new Intent(this, PanelActivity.class).putExtra("text", "Tracking 1Z999AA10123456784")); }
     }
-    @Override protected void onResume() { super.onResume(); EdgeService.startIfWanted(this); refresh(); Basket.notifyBasket(this); if (head != null) head.postDelayed(this::refresh, 700); }
+    @Override protected void onResume() { super.onResume(); EdgeService.startIfWanted(this); refresh(); Basket.check(this, (ok, t) -> { if (!isFinishing()) refresh(); }); Basket.notifyBasket(this); if (head != null) head.postDelayed(this::refresh, 700); }
 
     private void askPictures() {
         try { String p = Build.VERSION.SDK_INT >= 33 ? android.Manifest.permission.READ_MEDIA_IMAGES : android.Manifest.permission.READ_EXTERNAL_STORAGE;
@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
     private void doSend() {
         if (Basket.waiting(this) == 0) { Toast.makeText(this, "The basket is empty", Toast.LENGTH_SHORT).show(); return; }
         if (Basket.linked(this)) { sendBtn.setEnabled(false); sendBtn.setText("Sending…"); Basket.deliver(this, (s, f, w) -> { Toast.makeText(this, f == 0 ? s + " sent to MY TOOL ✓" : (s > 0 ? s + " sent · " : "") + f + " not sent: " + w, Toast.LENGTH_LONG).show(); refresh(); }); return; }
-        if (!Basket.send(this)) Toast.makeText(this, "Could not open MY TOOL — the things stay in the basket", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "Not connected yet — they stay in the basket. Press “Connect to MY TOOL” first; then they go by themselves.", Toast.LENGTH_LONG).show();
         refresh();
     }
 
@@ -198,7 +198,8 @@ public class MainActivity extends Activity {
         else accState.setText(MtAccess.inst != null ? "Screen button: ON and running" : on ? "Screen button: ON in Settings, but NOT running — switch it off and on again there" : "Screen button: OFF");
         accBtn.setText(on ? "Screen button settings" : "Turn on the screen button");
         int no = Basket.orders(this).size();
-        String link = Basket.linked(this) ? "Connected to MY TOOL: YES — things go straight into MY TOOL's inbox, MY TOOL does not open.\n" : "Connected to MY TOOL: NO — open MY TOOL on this phone › Create › “Phone helper app” › “Connect this phone”. Until then Send goes through the phone's Share.\n";
+        boolean lk = Basket.linked(this);
+        String link = lk ? (Basket.prefs(this).getBoolean("linkOk", true) ? "Connected to MY TOOL: YES ✓ — things go straight into MY TOOL's inbox, MY TOOL does not open.\n" : "Connected to MY TOOL: the link is OFF — press “Connect to MY TOOL” once more.\n") : "Connected to MY TOOL: NO — press the big button “Connect to MY TOOL” below. It opens MY TOOL: tap “Yes, connect”, then “Open MY TOOL Basket”. Once only.\n";
         ordState.setText(link + (no == 0 ? "Order list: not received yet. In MY TOOL open Create › “Phone helper app” › “Send my open orders to the phone”." : "Order list: " + no + " orders, received " + DateFormat.format("d MMM HH:mm", Basket.ordersAt(this))));
         JSONArray a = Basket.items(this); int n = Basket.waiting(this);
         head.setText(n == 0 ? "Basket is empty" : n + (n == 1 ? " thing waits" : " things wait"));

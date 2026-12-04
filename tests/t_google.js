@@ -110,6 +110,16 @@ function mkRoute(ctx){
   ok(await M2.p.evaluate(() => D.purchases.filter(p => p._arch === "2024").length) === can24.purchases && await M2.p.evaluate(() => D.purchases.length) === poBefore, "another device loads live + archive, nothing missing");
   const back = await A.p.evaluate(() => MYTOOL.unarchiveYear(2024).catch(e => ({ err: e.message }))); await A.p.waitForTimeout(3000);
   ok(back === n24 && await A.p.evaluate(() => D.purchases.filter(p => p._arch).length) === 0 && JSON.parse(drive.files[dataFile.id].content).data.purchases[arId], "bring back: records editable again and in the live file");
+  // owner, 4 Dec 2026: on his own device the Owner is remembered — no account list, no data question; team members are not
+  ok(await A.p.evaluate(() => { const r = JSON.parse(localStorage.getItem("mt_rem") || "null"); return !!r && r.email === "aemporio6@gmail.com" && !!localStorage.getItem("mt_ltok"); }), "Owner's device remembers him (and keeps the pass while it is valid)");
+  ok(await T.p.evaluate(() => !localStorage.getItem("mt_rem") && !localStorage.getItem("mt_ltok")), "a team member's device does not remember anyone");
+  { const R = await A.ctx.newPage(); await R.goto("http://localhost:8098/index.html"); await R.waitForFunction(() => { try { return S.ready } catch (e) { return false } }, null, { timeout: 20000 }).catch(() => {});
+    ok(await R.evaluate(() => { try { return S.ready && !document.querySelector("#mt_signin,#mt_cont") } catch (e) { return false } }), "Owner opens MY TOOL again on the same device: straight in, nothing asked"); await R.close(); }
+  { await A.p.evaluate(() => { const t = JSON.parse(localStorage.getItem("mt_ltok")); t.tokenExp = Date.now() - 1000; localStorage.setItem("mt_ltok", JSON.stringify(t)); });
+    const R = await A.ctx.newPage(); await R.goto("http://localhost:8098/index.html"); const c = await R.waitForSelector("#mt_cont", { timeout: 10000 }).catch(() => null);
+    const txt = c ? await c.textContent() : ""; ok(/Continue as aemporio6@gmail\.com/.test(txt) && !(await R.$("#mt_signin")), "pass expired: ONE button “Continue as aemporio6@gmail.com” — no account list, no data question");
+    if (c) { await c.click(); await R.waitForFunction(() => { try { return S.ready } catch (e) { return false } }, null, { timeout: 20000 }).catch(() => {}); ok(await R.evaluate(() => { try { return S.ready } catch (e) { return false } }), "one tap and it is open"); }
+    await R.close(); }
   ok(A.errs.length === 0 && T.errs.length === 0 && M.errs.length === 0, "no page errors " + JSON.stringify([...A.errs, ...T.errs, ...M.errs]).slice(0, 300));
   await b.close(); console.log(fails ? fails + " FAILED" : "ALL PASS"); process.exit(fails ? 1 : 0);
 })();

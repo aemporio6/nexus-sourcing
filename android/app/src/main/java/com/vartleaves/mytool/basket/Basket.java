@@ -170,14 +170,28 @@ final class Basket {
                 String tok = u.getQueryParameter("u"), gid = u.getQueryParameter("g");
                 boolean ok = tok != null && gid != null && tok.matches("[A-Za-z0-9_-]{24,80}") && gid.matches("[A-Za-z0-9_-]{20,120}");
                 if (!ok) return "The code from MY TOOL was not complete — press Connect in MY TOOL again";
-                prefs(c).edit().putString("tok", tok).putString("gid", gid).apply();
-                return "Connected to MY TOOL ✓" + (n >= 0 ? " · " + n + " orders received" : "");
+                prefs(c).edit().putString("tok", tok).putString("gid", gid).putBoolean("linkOk", true).putLong("linkAt", System.currentTimeMillis()).apply();
+                if (waiting(c) > 0) deliver(c, null);
+                return "Connected to MY TOOL ✓" + (waiting(c) > 0 ? " · sending what waits" : "") + (n >= 0 ? " · " + n + " orders received" : "");
             }
             return n >= 0 ? n + " orders received from MY TOOL (this does not connect the phone — use “Connect this phone” for that)" : "The list from MY TOOL could not be read";
         } catch (Exception e) { return "The code from MY TOOL could not be read"; }
     }
 
     static boolean linked(Context c) { return !prefs(c).getString("tok", "").isEmpty() && !prefs(c).getString("gid", "").isEmpty(); }
+    interface Checked { void checked(boolean ok, String text); }
+    /** Asks MY TOOL whether the phone's link is still on (the gateway answers only "yes, it is on" — it reads nothing else). */
+    static void check(Context ctx, Checked cb) {
+        final Context c = ctx.getApplicationContext(); final Handler main = new Handler(android.os.Looper.getMainLooper());
+        if (!linked(c)) { cb.checked(false, "not connected"); return; }
+        new Thread(() -> { boolean ok = false; String t;
+            try { JSONObject r = new JSONObject(post(prefs(c).getString("gid", ""), new JSONObject().put("op", "supplierInfo").put("tok", prefs(c).getString("tok", ""))));
+                ok = r.optBoolean("ok"); t = ok ? "checked " + android.text.format.DateFormat.format("HH:mm", System.currentTimeMillis()) : r.optBoolean("expired") ? "the link has expired — press Connect again" : "the link was switched off in MY TOOL — press Connect again";
+                prefs(c).edit().putBoolean("linkOk", ok).putLong("linkAt", System.currentTimeMillis()).apply();
+            } catch (Exception e) { t = "could not reach MY TOOL just now (no internet?) — still connected"; ok = true; }
+            final boolean fo = ok; final String ft = t; main.post(() -> cb.checked(fo, ft)); }).start();
+    }
+
     static void unlink(Context c) { prefs(c).edit().remove("tok").remove("gid").apply(); }
 
     private static String post(String gid, JSONObject body) throws Exception {
@@ -240,7 +254,7 @@ final class Basket {
     /** One call for every "Send": straight into MY TOOL when the phone is connected, else through the phone's Share. */
     static void sendAny(Context ctx) {
         final Context c = ctx.getApplicationContext();
-        if (!linked(c)) { if (!send(c)) android.widget.Toast.makeText(c, "Could not open MY TOOL — it stays in the basket", android.widget.Toast.LENGTH_LONG).show(); return; }
+        if (!linked(c)) { android.widget.Toast.makeText(c, "Kept in the basket — this phone is not connected yet. Open MY TOOL Basket and press “Connect to MY TOOL”; then everything waiting goes by itself.", android.widget.Toast.LENGTH_LONG).show(); return; }
         android.widget.Toast.makeText(c, "Sending to MY TOOL…", android.widget.Toast.LENGTH_SHORT).show();
         deliver(c, (s, f, w) -> android.widget.Toast.makeText(c, f == 0 ? (s == 1 ? "Sent to MY TOOL ✓" : s + " sent to MY TOOL ✓") : (s > 0 ? s + " sent · " : "") + f + " not sent: " + w, android.widget.Toast.LENGTH_LONG).show());
     }

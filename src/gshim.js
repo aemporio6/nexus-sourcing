@@ -133,7 +133,7 @@ function requestToken(prompt, full){
   if(full === undefined) full = wantFull || WS === "own";
   return new Promise((res, rej) => {
     tokenClient.callback = r => {
-      if(r && r.access_token){ token = r.access_token; tokenExp = Date.now() + (Number(r.expires_in || 3500) - 120) * 1000; scopeFull = /auth\/drive(\s|$)/.test(String(r.scope || "")) || (full && !r.scope); if(scopeFull) wantFull = true; try{ sessionStorage.setItem("mt_tok", JSON.stringify({ token, tokenExp, full: scopeFull })); }catch(_){} res(token); }
+      if(r && r.access_token){ token = r.access_token; tokenExp = Date.now() + (Number(r.expires_in || 3500) - 120) * 1000; scopeFull = /auth\/drive(\s|$)/.test(String(r.scope || "")) || (full && !r.scope); if(scopeFull) wantFull = true; try{ sessionStorage.setItem("mt_tok", JSON.stringify({ token, tokenExp, full: scopeFull })); if(localStorage.getItem("mt_rem") && WS === "") localStorage.setItem("mt_ltok", JSON.stringify({ token, tokenExp, full: scopeFull })); }catch(_){} res(token); }
       else rej(new Error((r && (r.error_description || r.error)) || "Sign-in was cancelled"));
     };
     tokenClient.error_callback = e => rej(new Error((e && (e.message || e.type)) || "Sign-in window closed"));
@@ -168,6 +168,13 @@ async function signIn(){
   let resumed = false;
   try{ const ss = JSON.parse(sessionStorage.getItem("mt_sess") || "null"), tk = JSON.parse(sessionStorage.getItem("mt_tok") || "null");
     if(ss && Date.now() - ss.at < 12 * 3600e3 && tk && tk.token && tk.tokenExp > Date.now() + 60000){ pickWorkspace(ss.ws); token = tk.token; tokenExp = tk.tokenExp; scopeFull = !!tk.full; wantFull = scopeFull; resumed = true; } }catch(_){}
+  /* owner, 4 Dec 2026: "on MY device, MY account — do not ask again and again; a new device, a new account or someone else: ask".
+     An Owner who signed in on this device is remembered here for 30 days: MY TOOL opens straight away while Google's pass is still
+     valid (about an hour), and after that it is ONE tap "Continue as …" — no list of accounts, no question which data.
+     Not for team members (they are asked every time, as before). "Use another account" forgets it. The PIN / fingerprint lock stays. */
+  let rem = null; try{ rem = JSON.parse(localStorage.getItem("mt_rem") || "null"); }catch(_){}
+  if(rem && (!rem.email || !CFG.admins.includes(rem.email) || Date.now() - (rem.at || 0) > 30 * 864e5 || !ownerDevice())){ rem = null; try{ localStorage.removeItem("mt_rem"); localStorage.removeItem("mt_ltok"); }catch(_){} }
+  if(!resumed && rem && WS === ""){ try{ const lt = JSON.parse(localStorage.getItem("mt_ltok") || "null"); if(lt && lt.token && lt.tokenExp > Date.now() + 60000){ pickWorkspace(""); token = lt.token; tokenExp = lt.tokenExp; scopeFull = !!lt.full; wantFull = true; resumed = true; try{ sessionStorage.setItem("mt_sess", JSON.stringify({ at: Date.now(), ws: "" })); sessionStorage.setItem("mt_tok", JSON.stringify({ token, tokenExp, full: scopeFull })); }catch(_){} } }catch(_){} }
   if(!resumed){ token = null; try{ sessionStorage.removeItem("mt_tok"); sessionStorage.removeItem("mt_sess"); }catch(_){} }
   if(!resumed) await new Promise((res) => {
     /* owner, 21 Nov 2026: "my own Drive" is only for the Owners. Everybody else gets one button, and Google is asked for name + email only. */
@@ -183,6 +190,12 @@ async function signIn(){
     /* owner, 25 Nov 2026: MY TOOL always opens the COMPANY data (Vartleaves). Another data place is not offered here any more — an
        Owner switches it on for ONE device in Settings › Where the data lives; only such a device sees the second button, with a warning. */
     const own = WS === "own"; wantFull = true;
+    if(rem && !own){
+      const g0 = gate('<p><b>MY TOOL — Vartleaves</b></p><button type="button" class="mt_btn" id="mt_cont">Continue as ' + rem.email.replace(/[<>&"]/g, "") + '</button><p class="mt_small">Company data. This device remembers you — no list of accounts.</p><button type="button" class="mt_btn ghost" id="mt_other">Use another account</button><p class="mt_small" id="mt_err"></p>');
+      g0.querySelector("#mt_cont").onclick = async () => { try{ pickWorkspace(""); await requestToken("", true); try{ sessionStorage.setItem("mt_sess", JSON.stringify({ at: Date.now(), ws: "" })); }catch(_){} res(); }catch(e){ g0.querySelector("#mt_err").textContent = e.message + " — tap “Use another account” to choose it from the list"; } };
+      g0.querySelector("#mt_other").onclick = async () => { try{ localStorage.removeItem("mt_rem"); localStorage.removeItem("mt_ltok"); }catch(_){} try{ pickWorkspace(""); await requestToken("select_account", true); try{ sessionStorage.setItem("mt_sess", JSON.stringify({ at: Date.now(), ws: "" })); }catch(_){} res(); }catch(e){ g0.querySelector("#mt_err").textContent = e.message; } };
+      return;
+    }
     const g = gate(own
       ? '<p><b>⚠ This device is set to ANOTHER data place</b></p><p class="mt_small">Not the company data. What you enter there is NOT seen by the team and is not in the company backups.</p>' +
         '<button type="button" class="mt_btn" id="mt_signin">🏢 Back to the company data — Vartleaves</button>' +
@@ -197,6 +210,7 @@ async function signIn(){
   const u = await gjson("https://www.googleapis.com/oauth2/v3/userinfo");
   me = { email: lc(u.email), name: u.name || u.email, picture: u.picture || "" };
   try{ localStorage.setItem("mt_hint", me.email); }catch(_){}
+  try{ if(CFG.admins.includes(me.email) && WS === ""){ localStorage.setItem("mt_rem", JSON.stringify({ email: me.email, at: (rem && rem.email === me.email && rem.at) || Date.now() })); if(token) localStorage.setItem("mt_ltok", JSON.stringify({ token, tokenExp, full: scopeFull })); } else { localStorage.removeItem("mt_rem"); localStorage.removeItem("mt_ltok"); } }catch(_){}
   /* an Owner on a device that did not know it yet: remember it, and get the Drive permission once (Owners use Drive for backups, moving data, the Drive picker) */
   const isAdm = CFG.admins.includes(me.email);
   try{ if(isAdm) localStorage.setItem("mt_owner", "1"); else if(WS !== "own") localStorage.removeItem("mt_owner"); }catch(_){}
@@ -207,7 +221,7 @@ async function signIn(){
 }
 async function signOut(){
   try{ if(token && google && google.accounts) google.accounts.oauth2.revoke(token, () => {}); }catch(_){}
-  try{ sessionStorage.removeItem("mt_tok"); sessionStorage.removeItem("mt_sess"); localStorage.removeItem("mt_hint"); }catch(_){}
+  try{ sessionStorage.removeItem("mt_tok"); sessionStorage.removeItem("mt_sess"); localStorage.removeItem("mt_hint"); localStorage.removeItem("mt_rem"); localStorage.removeItem("mt_ltok"); }catch(_){}
   /* a shared computer must not keep the business data after sign-out: the on-device cache goes too (only when nothing is unsaved) */
   try{ if(!Object.keys(dirty).length){ await kvDel(cacheKey()); for(const y of Object.keys(archMeta)) await kvDel("arch:" + y); } }catch(_){}
   location.reload();
@@ -818,7 +832,8 @@ const userApi = {
   async isOwner(){ await ready; return DEMO || !!(me && CFG.admins.includes(me.email)); }
 };
 window.MYTOOL = {
-  get workspace(){ return WS; }, get lastSyncAt(){ return lastOkAt; }, get ownerDevice(){ return ownerDevice(); },
+  get workspace(){ return WS; }, get companyGateway(){ return CFG.gateway || ""; },
+  forgetDevice(){ try{ localStorage.removeItem("mt_rem"); localStorage.removeItem("mt_ltok"); }catch(_){} }, get lastSyncAt(){ return lastOkAt; }, get ownerDevice(){ return ownerDevice(); },
   get driveOk(){ return DEMO || scopeFull; },   /* false = this person signed in with name + email only; Drive is asked for when they use a Drive feature */
   setWorkspace(ws){ try{ if(ws === "own") localStorage.setItem("mt_ws", "own"); else localStorage.removeItem("mt_ws"); sessionStorage.removeItem("mt_sess"); sessionStorage.removeItem("mt_tok"); }catch(_){} location.reload(); },
   get me(){ return me; }, get st(){ return lastSt; },

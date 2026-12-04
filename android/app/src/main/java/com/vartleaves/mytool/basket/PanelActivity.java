@@ -121,12 +121,12 @@ public class PanelActivity extends Activity {
         final boolean linked = Basket.linked(this);
         TextView where = new TextView(this); where.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14); where.setPadding(0, dp(12), 0, 0);
         where.setTextColor(linked ? 0xFF1B6E3C : 0xFF8A4B00);
-        where.setText(linked ? "✔ Goes straight into MY TOOL's inbox. MY TOOL does not open." : "! This phone is not connected yet, so Send will OPEN MY TOOL. Connect once: open MY TOOL on this phone › Create › “Phone helper app” › “Connect this phone”.");
+        where.setText(linked ? "✔ Goes straight into MY TOOL's inbox. MY TOOL does not open." : "! This phone is not connected yet — Send keeps it in the basket. Open MY TOOL Basket › “Connect to MY TOOL” (once); then what waits goes by itself.");
         root.addView(where);
 
         AlertDialog dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
                 .setTitle("To MY TOOL").setView(sv)
-                .setPositiveButton(linked ? "Send" : "Send (opens MY TOOL)", (d, x) -> { if (keep(order, kind)) Basket.sendAny(this); })
+                .setPositiveButton(linked ? "Send" : "Keep — send after connecting", (d, x) -> { if (keep(order, kind)) Basket.sendAny(this); })
                 .setNeutralButton("Keep in basket", (d, x) -> { if (keep(order, kind)) Toast.makeText(this, "Kept in the basket (" + Basket.waiting(this) + ")", Toast.LENGTH_SHORT).show(); })
                 .setNegativeButton("Cancel", null)
                 .setOnDismissListener(d -> { if (!done && shot != null) try { new File(shot).delete(); } catch (Exception ignored) { } finish(); })

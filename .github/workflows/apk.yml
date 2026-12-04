@@ -84,6 +84,10 @@ jobs:
             adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --ez demoText true
             sleep 4
             adb shell uiautomator dump /sdcard/p2.xml && adb shell cat /sdcard/p2.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,90\}"' | head -20
+            adb shell am start -a android.intent.action.VIEW -d "mytoolbasket://link?u=TESTtestTESTtestTESTtest1234&g=AKfycbTESTtestTESTtest12345&d=%5B%22074%20%C2%B7%20Test%22%5D" com.vartleaves.mytool.basket
+            sleep 4
+            adb shell uiautomator dump /sdcard/c1.xml && adb shell cat /sdcard/c1.xml | tr '>' '>\n' | grep -o 'text="Connected to MY TOOL[^"]\{0,60\}"' | head -3
+            adb shell am start -a android.intent.action.VIEW -d "intent://link?u=TESTtestTESTtestTESTtest1234&g=AKfycbTESTtestTESTtest12345#Intent;scheme=mytoolbasket;package=com.vartleaves.mytool.basket;end" || true
             adb shell dumpsys package com.vartleaves.mytool.basket | grep -i "BasketWidget" | head -3
             adb shell cmd appwidget grantbind --package com.google.android.apps.nexuslauncher --user 0 || true
             adb logcat -d -s AndroidRuntime:E | tail -40
