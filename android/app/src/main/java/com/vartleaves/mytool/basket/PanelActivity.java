@@ -69,9 +69,9 @@ public class PanelActivity extends Activity {
             if (bm != null) {
                 root.addView(cap("The picture — drag the blue corners to keep only a part"));
                 cropView = new CropView(this); cropView.setBitmap(bm); cropView.setBackgroundColor(0xFF2A2F36);
-                root.addView(cropView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(330)));
+                root.addView(cropView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(400)));
                 LinearLayout tools = new LinearLayout(this); tools.setOrientation(LinearLayout.HORIZONTAL);
-                final Button cut = small("✂ Cut"), pen = small("✎ Mark on it"), reset = small("↺ Whole picture");
+                final Button cut = small("✂ Cut"), pen = small("✎ Mark on it"), reset = small("↺ All of it");
                 cut.setTypeface(Typeface.DEFAULT_BOLD);
                 cut.setOnClickListener(v -> { cropView.setDrawMode(false); cut.setTypeface(Typeface.DEFAULT_BOLD); pen.setTypeface(Typeface.DEFAULT); });
                 pen.setOnClickListener(v -> { cropView.setDrawMode(true); pen.setTypeface(Typeface.DEFAULT_BOLD); cut.setTypeface(Typeface.DEFAULT); Toast.makeText(this, "Draw on the picture with your finger", Toast.LENGTH_SHORT).show(); });
@@ -94,9 +94,9 @@ public class PanelActivity extends Activity {
         root.addView(cap("For which order"));
         final ArrayList<String> orders = Basket.orders(this);
         final AutoCompleteTextView order = new AutoCompleteTextView(this); order.setSingleLine(true); order.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16); order.setThreshold(0); order.setTextColor(INK); order.setHintTextColor(MUTED);
-        order.setHint(orders.isEmpty() ? "Type it, e.g. 074" : "Tap ▾ to choose, or type 074"); order.setAdapter(dark(orders)); { String g = guessOrder(text, orders); order.setText(g != null ? g : Basket.workingOn(this)); }
+        order.setHint(orders.isEmpty() ? "Type it, e.g. 074" : "Type 074, or press ▾ Orders"); order.setAdapter(dark(orders)); order.setThreshold(1); { String g = guessOrder(text, orders); order.setText(g != null ? g : Basket.workingOn(this)); }
         LinearLayout orow = new LinearLayout(this); orow.setOrientation(LinearLayout.HORIZONTAL); orow.setGravity(Gravity.CENTER_VERTICAL);
-        Button pick = small("▾ Orders"); pick.setOnClickListener(v -> { if (orders.isEmpty()) Toast.makeText(this, "No order list yet — in MY TOOL: Create › Phone helper app › Connect this phone", Toast.LENGTH_LONG).show(); else { order.setText(""); order.requestFocus(); try { order.showDropDown(); } catch (Exception ignored) { } } });
+        Button pick = small("▾ Orders"); pick.setOnClickListener(v -> pickOrder(order, orders));
         orow.addView(order, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); orow.addView(pick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
         root.addView(orow);
 
@@ -161,6 +161,16 @@ public class PanelActivity extends Activity {
             if (m.group(2) != null) { String f = "· F" + m.group(2) + " "; for (String o : orders) if (o.contains(f)) return o; }
         }
         return null;
+    }
+
+    /** The whole order list in its own window that stays open until one is tapped (the small drop-down closed by itself on some phones). */
+    private void pickOrder(final AutoCompleteTextView order, final ArrayList<String> orders) {
+        if (orders.isEmpty()) { Toast.makeText(this, "No order list yet — in MY TOOL: Create › Phone helper app › Connect this phone", Toast.LENGTH_LONG).show(); return; }
+        final ArrayList<String> items = new ArrayList<>(orders); items.add(0, "— No order: decide in MY TOOL —");
+        android.widget.ListView lv = new android.widget.ListView(this); lv.setAdapter(dark(items)); lv.setBackgroundColor(0xFFFFFFFF);
+        final AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setTitle("For which order (" + orders.size() + ")").setView(lv).setNegativeButton("Close", null).create();
+        lv.setOnItemClickListener((p, v, pos, id) -> { order.setText(pos == 0 ? "" : items.get(pos)); try { order.dismissDropDown(); } catch (Exception ignored) { } d.dismiss(); });
+        d.show();
     }
 
     private String clip() {

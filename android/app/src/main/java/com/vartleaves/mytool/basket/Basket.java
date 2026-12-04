@@ -161,6 +161,22 @@ final class Basket {
         } catch (Exception e) { return null; }
     }
 
+    /** Takes what MY TOOL hands over (mytoolbasket://link?u=&g=&d=  or  mytoolbasket://orders?d=) and says in plain words what happened. */
+    static String applyLink(Context c, Uri u) {
+        try {
+            if (u == null || !"mytoolbasket".equals(u.getScheme())) return "That is not a MY TOOL connect code";
+            String d = u.getQueryParameter("d"); int n = d == null ? -1 : setOrders(c, d);
+            if ("link".equals(u.getHost())) {
+                String tok = u.getQueryParameter("u"), gid = u.getQueryParameter("g");
+                boolean ok = tok != null && gid != null && tok.matches("[A-Za-z0-9_-]{24,80}") && gid.matches("[A-Za-z0-9_-]{20,120}");
+                if (!ok) return "The code from MY TOOL was not complete — press Connect in MY TOOL again";
+                prefs(c).edit().putString("tok", tok).putString("gid", gid).apply();
+                return "Connected to MY TOOL ✓" + (n >= 0 ? " · " + n + " orders received" : "");
+            }
+            return n >= 0 ? n + " orders received from MY TOOL (this does not connect the phone — use “Connect this phone” for that)" : "The list from MY TOOL could not be read";
+        } catch (Exception e) { return "The code from MY TOOL could not be read"; }
+    }
+
     static boolean linked(Context c) { return !prefs(c).getString("tok", "").isEmpty() && !prefs(c).getString("gid", "").isEmpty(); }
     static void unlink(Context c) { prefs(c).edit().remove("tok").remove("gid").apply(); }
 

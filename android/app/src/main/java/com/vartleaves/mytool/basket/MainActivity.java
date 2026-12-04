@@ -86,6 +86,11 @@ public class MainActivity extends Activity {
         Button conn = new Button(this); conn.setText("Connect to MY TOOL (opens MY TOOL — press “Connect this phone” there)"); conn.setAllCaps(false); conn.setMinHeight(dp(52));
         conn.setOnClickListener(v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Basket.TOOL_URL + "?helper=1"))); } catch (Exception e) { Toast.makeText(this, "Open mytool.vartleaves.com › Create › Phone helper app", Toast.LENGTH_LONG).show(); } });
         root.addView(conn, lp(4));
+        Button pasteCode = new Button(this); pasteCode.setText("…or paste the connect code copied in MY TOOL"); pasteCode.setAllCaps(false); pasteCode.setMinHeight(dp(48));
+        pasteCode.setOnClickListener(v -> { try { ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE); ClipData cd = cm == null ? null : cm.getPrimaryClip(); CharSequence t = cd != null && cd.getItemCount() > 0 ? cd.getItemAt(0).coerceToText(this) : null;
+            if (t == null || !t.toString().trim().startsWith("mytoolbasket://")) { Toast.makeText(this, "Nothing to paste: in MY TOOL press “Connect this phone”, then “Copy the code”", Toast.LENGTH_LONG).show(); return; }
+            Toast.makeText(this, Basket.applyLink(this, android.net.Uri.parse(t.toString().trim())), Toast.LENGTH_LONG).show(); refresh(); } catch (Exception e) { Toast.makeText(this, "The code could not be read", Toast.LENGTH_LONG).show(); } });
+        root.addView(pasteCode, lp(2));
 
         sendBtn = new Button(this); sendBtn.setText("Send to MY TOOL"); sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17); sendBtn.setMinHeight(dp(56));
         sendBtn.setOnClickListener(v -> doSend()); root.addView(sendBtn, lp(18));
@@ -98,13 +103,18 @@ public class MainActivity extends Activity {
         root.addView(text("Working on", 13, true, MUTED), lp(22));
         final android.widget.AutoCompleteTextView work = new android.widget.AutoCompleteTextView(this); work.setHint("Tap to choose an order, or type 074 — goes with everything you add"); work.setSingleLine(true); work.setThreshold(0); work.setText(Basket.workingOn(this));
         work.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line, Basket.orders(this)));
-        work.setOnClickListener(v -> { try { work.showDropDown(); } catch (Exception ignored) { } });
+        work.setThreshold(1);
+        Button workPick = new Button(this); workPick.setText("▾ Choose the order from the list"); workPick.setAllCaps(false); workPick.setMinHeight(dp(48));
+        workPick.setOnClickListener(v -> { final java.util.ArrayList<String> os = Basket.orders(this); if (os.isEmpty()) { Toast.makeText(this, "No order list yet — connect to MY TOOL first", Toast.LENGTH_LONG).show(); return; }
+            final String[] arr = new String[os.size() + 1]; arr[0] = "— None —"; for (int k = 0; k < os.size(); k++) arr[k + 1] = os.get(k);
+            new AlertDialog.Builder(this).setTitle("Working on").setItems(arr, (d2, which) -> work.setText(which == 0 ? "" : arr[which])).setNegativeButton("Close", null).show(); });
         work.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
             public void onTextChanged(CharSequence s, int a, int c, int d) { }
             public void afterTextChanged(Editable e) { Basket.setWorkingOn(MainActivity.this, e.toString()); }
         });
         root.addView(work, lp(2));
+        root.addView(workPick, lp(2));
 
         root.addView(text("When I share something", 13, true, MUTED), lp(18));
         RadioGroup rg = new RadioGroup(this);
