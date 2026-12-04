@@ -90,8 +90,15 @@ chRegister({k:"fixit",title:"Fix it — what MY TOOL found wrong",hint:"Missing 
    Read once per file per device (localStorage mt_fxin: numbers only), never stored in the data. ---------- */
 const FX_IN_KEY="mt_fxin",FX_NO_RE=/\b[A-Z]{2,5}-[A-Z]{2}-[A-Z]{2}\d{8,14}\b/g;
 function fxInAll(){try{return JSON.parse(localStorage.getItem(FX_IN_KEY)||"{}")||{}}catch(_){return{}}}
-function fxInGet(url){const v=fxInAll()[dbUrlKey(url)];if(!v)return null;return{...v,orders:[...new Set((v.nos||[]).flatMap(n=>fxNoOrders(n).map(p=>p.no)))]}}
-function fxInPut(url,v){try{const a=fxInAll();a[dbUrlKey(url)]={nos:v.nos,read:v.read,at:Date.now()};localStorage.setItem(FX_IN_KEY,JSON.stringify(a))}catch(_){}}
+function fxInGet(url){const v=fxInAll()[dbUrlKey(url)];if(!v)return null;return{...v,orders:fxInOrders(v)}}
+/* the orders a file belongs to: every order carrying the number written inside, plus the parts of a split PI (partOf);
+   when that is a family, the invoice total written inside picks the one order (a CI of a part carries the big PI's number).
+   No total match → the whole family counts (an old version, a packing list…) — never a false alarm. */
+function fxInOrders(v){const fam=[];const ids=new Set();(v.nos||[]).forEach(n=>fxNoOrders(n).forEach(p=>{if(!ids.has(p.no)){ids.add(p.no);fam.push(p)}}));
+ live(D.purchases||[]).forEach(p=>{if(p.partOf&&ids.has(p.partOf)&&!ids.has(p.no)){ids.add(p.no);fam.push(p)}});
+ if(fam.length>1&&(v.amts||[]).length){const hit=fam.filter(p=>{let t=0;try{t=poTotal(p)||0}catch(_){}return t>0&&v.amts.some(a=>Math.abs(a-t)<0.05)});if(hit.length===1)return[hit[0].no]}
+ return fam.map(p=>p.no)}
+function fxInPut(url,v){try{const a=fxInAll();a[dbUrlKey(url)]={nos:v.nos,amts:(v.amts||[]).slice(0,300),read:v.read,at:Date.now()};localStorage.setItem(FX_IN_KEY,JSON.stringify(a))}catch(_){}}
 function fxOrdNos(p){return[p.piNo,p.ref,p.invoiceNo,p.supplierRef,p.yourRef].filter(Boolean).map(z=>String(z).trim().toUpperCase())}
 /* one number can sit on several orders (a big PI split into several invoices) — all of them count */
 function fxNoOrders(no){no=String(no).toUpperCase();return live(D.purchases||[]).filter(p=>!p.deletedAt&&fxOrdNos(p).includes(no))}
@@ -100,7 +107,8 @@ function fxInText(t){return[...new Set((String(t).match(FX_NO_RE)||[]).map(z=>z.
 async function fxInRead(url,name){const c=fxInGet(url);if(c&&c.read)return c;const f=await pvGet(dbUrlKey(url),{name:name||""});const nm=String(f.name||name||"").toLowerCase();let t="";
  if(/\.(xlsx|xlsm|xls|csv)$/.test(nm)||/sheet|excel|csv/.test(f.type||"")){const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:"array",sheetRows:80});t=wb.SheetNames.slice(0,4).map(n=>XLSX.utils.sheet_to_csv(wb.Sheets[n])).join("\n")}
  else if(/pdf/.test(f.type||"")||/\.pdf$/.test(nm)){const r=await rdPdfRead(await f.arrayBuffer());t=(r&&r.pages||[]).flat().map(l=>l&&l.text||"").join("\n")}
- const v={nos:fxInText(t),read:!!t};fxInPut(url,v);return fxInGet(url)}
+ const amts=[...new Set((String(t).match(/\d[\d,]*\.?\d*/g)||[]).map(x=>+x.replace(/,/g,"")).filter(x=>x>=50&&isFinite(x)).map(x=>Math.round(x*100)/100))];
+ const v={nos:fxInText(t),amts,read:!!t};fxInPut(url,v);return fxInGet(url)}
 /* when Fix it opens: read inside the files whose place was judged by their name (at most 8 at a time), then redraw */
 fxOpen=(function(orig){return function(){orig.apply(this,arguments);(async()=>{const todo=fxFind().filter(x=>x.inside&&!fxInGet(x.inside)).slice(0,8);for(const x of todo){try{await fxInRead(x.inside,x.title)}catch(_){fxInPut(x.inside,{nos:[],read:false})}}if(todo.length&&S.fx)fxDraw()})()}})(fxOpen);
 /* where does this go? — a file whose inside is known goes to the order written inside */
