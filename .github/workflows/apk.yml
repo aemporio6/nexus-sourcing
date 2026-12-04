@@ -28,8 +28,14 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release delete basket-latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create basket-latest MYTOOL-Basket-${{ github.run_number }}.apk MYTOOL-Basket-${{ github.run_number }}-lite.apk --title "MY TOOL Basket (Android) — build ${{ github.run_number }}" --notes "Open this page on the Android phone, tap the file MYTOOL-Basket-${{ github.run_number }}.apk, then Install. Newer builds install over the older one."
+          cp MYTOOL-Basket-${{ github.run_number }}.apk MYTOOL-Basket.apk
+          # older numbered files stay on the page, so a link someone is still using keeps working; MYTOOL-Basket.apk is always the newest
+          if gh release view basket-latest >/dev/null 2>&1; then
+            gh release upload basket-latest MYTOOL-Basket.apk MYTOOL-Basket-${{ github.run_number }}.apk MYTOOL-Basket-${{ github.run_number }}-lite.apk --clobber
+            gh release edit basket-latest --title "MY TOOL Basket (Android) — build ${{ github.run_number }}"
+          else
+            gh release create basket-latest MYTOOL-Basket.apk MYTOOL-Basket-${{ github.run_number }}.apk MYTOOL-Basket-${{ github.run_number }}-lite.apk --title "MY TOOL Basket (Android) — build ${{ github.run_number }}" --notes "Newest: MYTOOL-Basket.apk"
+          fi
   try:
     # Installs the built file on an Android emulator and starts it, so a file that cannot be installed is caught here.
     needs: build
