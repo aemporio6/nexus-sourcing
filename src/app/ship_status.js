@@ -24,5 +24,6 @@ openShip=function(x){const r=ssOpen0.apply(this,arguments);try{const s=x&&typeof
 /* receiving goods that are still on the way */
 const ssValRc0=validateReceive;
 validateReceive=function(o){const r=ssValRc0.apply(this,arguments);try{const s=o.src&&docOf("shipments",o.src);if(s&&!S.drawer?.ctx?.edit?.no){const onWay=["booked","in_transit","shipped","open","ready"].includes(s.status)||(s.eta&&s.eta>addDays(today(),2));
-  if(onWay)r.warnings.push(`${s.no} is ${L("shipStatus",s.status)||s.status}${s.eta?`, ETA ${fmtD(s.eta)}`:""} — are these goods really here? Receiving them puts them in stock and marks the shipment Delivered.`)}}catch(_){}return r};
+  if(onWay){const other=live(D.shipments||[]).filter(x=>x.no!==s.no&&x.status==="arrived"&&!live(D.receipts||[]).some(rc=>rc.src===x.no)).map(x=>x.no).slice(0,4);
+   r.warnings.push(`${s.no} is ${L("shipStatus",s.status)||s.status}${s.eta?`, ETA ${fmtD(s.eta)}`:""} — are these goods really here? If YES (they arrived early): press Save, then “Save anyway” — they go into stock and ${s.no} is marked Delivered. If NO: close this form${other.length?` — the shipment${other.length>1?"s":""} that did arrive: ${other.join(", ")}`:""}.`)}}}catch(_){}return r};
 /* create: no new thing to create — it guards the shipment and receive forms that are already in Create */

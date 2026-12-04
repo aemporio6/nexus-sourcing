@@ -19,6 +19,9 @@ const{chromium}=require("playwright");
  /* receive form warns when goods are still on the way */
  const w=await p.evaluate(r=>{S.drawer=null;openForm("receive",{force:true,sh:r.sh});return new Promise(res=>setTimeout(()=>{setv("src",r.sh);try{syncReceive(true)}catch(_){}const o=collect("receive");res(validateReceive(o).warnings.join(" "))},700))},r);
  ok(/really here/.test(w),"Receive form asks 'are these goods really here?'");
+ ok(/If YES[\s\S]*Save anyway[\s\S]*If NO/.test(w),"…and says what to do in both cases");
+ { const g=await p.evaluate(()=>new Promise(res=>{try{faRun()}catch(_){}setTimeout(()=>{const fa=faState();const x=fa&&fa.issues.find(y=>y.field==null&&y.rows==null&&!y.el);if(!x)return res({none:true,ids:(fa?fa.issues:[]).map(y=>y.msg.slice(0,40))});faGoto(x.id);setTimeout(()=>{const li=[...document.querySelectorAll('#fa-body [data-fa="go"]')].find(b=>b.dataset.id===x.id);const r=li&&li.getBoundingClientRect();res({open:document.getElementById("fa").classList.contains("open"),seen:!!r&&r.top>=0&&r.bottom<=innerHeight,fw:$("#formwarn").textContent})},900)},900)}));
+   ok(g.open&&g.seen,"Next on a whole-form warning opens the list at the top and shows the message (not an empty strip under the buttons) "+(g.open&&g.seen?"":JSON.stringify(g))); }
  /* ---- 2) visible ＋ Add on fields ---- */
  await p.evaluate(()=>{S.drawer=null;openForm("product",{force:true})});await p.waitForTimeout(700);
  ok(await p.evaluate(()=>!!$('#fw_brand .fadd')&&!!$('#fw_category .fadd')),"product: Brand and Category show ＋ Add");

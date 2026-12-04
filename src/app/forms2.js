@@ -639,7 +639,11 @@ function faPanel(){const fa=faState();const p=document.getElementById("fa");if(!
 
 /* ---------- navigation & actions ---------- */
 function faNavList(){const fa=faState();if(!fa)return[];const r=fa.issues.filter(x=>x.rev);return r.length?r:fa.issues}
-function faGoto(id){const fa=faState();if(!fa)return;const x=fa.issues.find(y=>y.id===id);if(!x)return;fa.idx=faNavList().indexOf(x);const el=faEl(x);if(!el)return;const tgt=el.matches("input,select,textarea,button")?el:el.querySelector("input:not([readonly]),select,textarea,button")||el;
+function faGoto(id){const fa=faState();if(!fa)return;const x=fa.issues.find(y=>y.id===id);if(!x)return;fa.idx=faNavList().indexOf(x);
+ /* a message about the whole form (no field) — owner 4 Dec 2026: "Next" went to an empty strip at the bottom, under the Save buttons,
+    and the message itself could not be seen. Now it opens the list at the top and shows that message there, highlighted. */
+ if(x.field==null&&x.rows==null&&!x.el){const w=$("#formwarn");if(!w||!w.textContent.trim()){fa.open=true;try{faPanel()}catch(_){}const li=[...document.querySelectorAll('#fa-body [data-fa="go"]')].find(b=>b.dataset.id===id);const box=li||document.getElementById("fa");if(box){try{box.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){box.scrollIntoView()}const it=box.closest("li")||box;it.classList.remove("fa-flash");void it.offsetWidth;it.classList.add("fa-flash");setTimeout(()=>it.classList.remove("fa-flash"),1600);try{box.focus({preventScroll:true})}catch(_){}}return}}
+ const el=faEl(x);if(!el)return;const tgt=el.matches("input,select,textarea,button")?el:el.querySelector("input:not([readonly]),select,textarea,button")||el;
  try{tgt.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){tgt.scrollIntoView()}try{tgt.focus({preventScroll:true})}catch(_){tgt.focus()}fa.lastFocus=tgt.id||null;tgt.classList.remove("fa-flash");void tgt.offsetWidth;tgt.classList.add("fa-flash");setTimeout(()=>tgt.classList.remove("fa-flash"),1300)}
 function faNext(dir){const fa=faState();if(!fa)return;const l=faNavList();if(!l.length){toast("No issues — ready to save");return}fa.idx=((fa.idx<0&&dir<0?0:fa.idx)+dir+l.length)%l.length;faGoto(l[fa.idx].id)}
 function faFirst(){const fa=faState();if(!fa)return;const x=fa.issues.find(y=>y.rev&&y.level==="error")||fa.issues.find(y=>y.rev);if(x)faGoto(x.id)}
@@ -683,7 +687,7 @@ function faEnsureCss(){if(document.getElementById("facss"))return;const s=docume
 .ln .fa-ok{box-shadow:inset 0 -2px 0 var(--ok)}
 .ln .fa-auto{box-shadow:inset 0 0 0 1px var(--info)}
 .fa-rowmsg{margin:-2px 0 8px;display:flex;flex-direction:column;gap:3px;min-width:0}
-.fa-flash{animation:faflash 1.3s ease-out}
+.fa-flash{animation:faflash 1.3s ease-out}.drawer input,.drawer select,.drawer textarea,.drawer #formwarn{scroll-margin:110px 0 150px}#formwarn:empty{display:none}
 @keyframes faflash{0%{box-shadow:0 0 0 4px var(--warn)}100%{box-shadow:0 0 0 0 transparent}}
 .df .btn.pri.fa-has{background:var(--bad);border-color:var(--bad)}
 .fa-short{display:none}
