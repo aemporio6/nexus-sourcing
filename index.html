@@ -10307,6 +10307,26 @@ function bkSendOrders(){bkHand("mytoolbasket://orders?d="+encodeURIComponent(JSO
 /* "For 074" written by the helper (the order chosen on the phone) outranks every guess */
 dbRank=(function(orig){return function(f){const r=orig.apply(this,arguments);try{const txt=[f&&f.note,f&&f.text,f&&f.name].filter(Boolean).join(" ");const m=/\bFor\s+#?(\d{1,4})\b/.exec(txt);if(m&&r&&r.list){const n=String(+m[1]).padStart(3,"0");const p=live(D.purchases||[]).find(x=>refNum(x)===n);if(p){const why="for "+n+" — chosen on the phone";let e=r.list.find(o=>o.col==="purchases"&&o.id===p.no);if(e){e.s=Math.max(e.s,60);e.why=[why,...(e.why||[]).filter(w=>w!==why)]}else{e={col:"purchases",id:p.no,s:60,why:[why]};r.list.push(e)}r.list.sort((a,b)=>b.s-a.s);r.list.forEach(o=>{o.pct=Math.max(5,Math.min(99,Math.round(o.s)));if(!o.label){const x=docOf(o.col,o.id);o.label=x?dbLabel(o.col,x):o.id}})}}}catch(_){}return r}})(dbRank);
 try{if(/[?&]helper=connect\b/.test(location.search)){const go=()=>{if(S.ready&&typeof D==="object"&&D.parties){try{bkConnect()}catch(_){}}else setTimeout(go,600)};setTimeout(go,1200)}else if(/[?&]helper=1\b/.test(location.search)){const go=()=>{if(S.ready&&typeof D==="object"&&D.parties){try{bkOpen()}catch(_){}}else setTimeout(go,600)};setTimeout(go,900)}}catch(_){}
+/* ---- what the phone sends goes to ITS PLACE by itself (owner, 4 Dec 2026: "once connected, it goes to its place — the tool must not
+   have to be opened"). The order and the kind chosen on the phone ARE the person's Yes, so no second question is asked here.
+   The phone puts it in the company inbox at once (MY TOOL does not open). The first MY TOOL that is open on an Owner's device —
+   phone or laptop, now or later — moves it onto that order (a tracking number with only one shipment on the order goes onto the
+   shipment). Each placing is in the Diary and can be taken off (Supplier inbox › History › Take off). Without an order chosen it
+   stays in the inbox with MY TOOL's recommendation, as before. */
+function bkPhoneItem(f){const pa=bkParty();return!!pa&&f&&f.party===(pa.code||pa.id)}
+function bkTarget(f){const m=/\bFor\s+#?0*(\d{1,4})\b/.exec(String(f.note||""));if(!m)return null;const n=String(+m[1]).padStart(3,"0");const p=live(D.purchases||[]).find(x=>refNum(x)===n);if(!p)return null;
+ const kind=String(f.kind||"").toLowerCase();if(/freight|tracking/.test(kind)){const sh=live(D.shipments||[]).filter(s=>s.status!=="cancelled"&&dbOrderOf("shipments",s).includes(p.no));if(sh.length===1)return{col:"shipments",id:sh[0].no,po:p}}return{col:"purchases",id:p.no,po:p}}
+async function bkPlace(list){if(!S.isOwner||S._bkPlacing||!Array.isArray(list))return 0;const todo=list.filter(f=>bkPhoneItem(f)&&bkTarget(f));if(!todo.length)return 0;S._bkPlacing=true;let n=0;const done=[];
+ try{for(const f of todo){const t=bkTarget(f);const rec=docOf(t.col,t.id);if(!rec)continue;try{const r=await MYTOOL.gwCall("inboxDone",{id:f.id,attach:true,to:t.col+":"+t.id});const url=r.url||f.link;if(!url)continue;
+   const kind=String(f.kind||"").trim()||"From the phone";const text=String(f.note||"").replace(/^For\s+[^:·]*(?:·\s*[^:]*)?:\s*/,"").trim();const label=`${kind}${text&&!/^For /.test(text)?": "+text.slice(0,80):""} (from the phone)`;
+   const key=rec.no||rec.id;const links=(rec.links||[]).concat([{label,url,from:"phone",party:f.party,by:uid||"",at:nowIso(),kind}]);await updateDoc(t.col,key,{links},`${label} put on ${key} — sent from the phone`);
+   try{logEv("phone",t.col,key,`From the phone: ${label} → ${key}`)}catch(_){}try{if(typeof ccNote==="function")ccNote(key,label,"from the phone")}catch(_){}n++;done.push(f.id);
+  }catch(e){console.warn("phone place",e)}}}finally{S._bkPlacing=false}
+ if(done.length&&S.slIn&&Array.isArray(S.slIn.list))S.slIn.list=S.slIn.list.filter(x=>!done.includes(x.id));
+ if(n){toast(`${n} thing${n===1?"":"s"} from your phone put on ${n===1?"its":"their"} order${n===1?"":"s"} — see Diary`);try{render()}catch(_){}}return n}
+if(typeof slLoad==="function")slLoad=(function(orig){return async function(){const r=await orig.apply(this,arguments);try{if(S.slIn&&S.slIn.list&&S.slIn.list.length)await bkPlace(S.slIn.list)}catch(e){console.warn(e)}return r}})(slLoad);
+/* look for phone items every 2 minutes while MY TOOL is open on an Owner's device (the inbox list is otherwise refreshed every 5) */
+setInterval(()=>{try{if(S.ready&&S.isOwner&&bkParty()&&document.visibilityState==="visible")slLoad(true)}catch(_){}},120000);
 chRegister({k:"basketapp",title:"Phone helper app (Android): MY TOOL Basket",hint:"Collect screenshots, files and text on the phone and send them to MY TOOL together — download and how to use",page:"import",words:"phone mobile android app apk basket helper agent whatsapp wechat alibaba share screenshot collect install download tile notification",when:()=>true,run:()=>bkOpen()});
 (function(){try{const st=document.createElement("style");st.textContent=`.bkstep{display:flex;gap:12px;align-items:flex-start;padding:8px 0}.bkstep .d2n{margin-top:2px}`;document.head.appendChild(st)}catch(_){}})();
 
@@ -10664,5 +10684,5 @@ async function ensureSetup(){try{if(!D.setup||!can("setup"))return;const ps=list
 boot();
 
 </script>
-<script>window.MYTOOL_VERSION='336dd30c64';if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const d=document.createElement('div');d.id='mt_upd';d.innerHTML='<b>New version of MY TOOL is ready</b> <button type="button">Reload</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}})});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{})}</script>
+<script>window.MYTOOL_VERSION='cb27ec1b57';if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const d=document.createElement('div');d.id='mt_upd';d.innerHTML='<b>New version of MY TOOL is ready</b> <button type="button">Reload</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}})});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{})}</script>
 </body></html>

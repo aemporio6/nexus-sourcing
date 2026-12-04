@@ -30,5 +30,11 @@ process.env.MT_URL=process.env.MT_URL||"http://localhost:"+(process.env.PORT||80
  // connecting the phone: the hand-over names the app itself, works from ?helper=connect, and offers "Copy the code"
  const cn=await pg.evaluate(()=>{const u="mytoolbasket://link?u=abc&g=def&d=%5B%5D";bkHand(u,"t","h");const a=document.getElementById("bkgo");const r={href:a.getAttribute("href"),code:a.dataset.code,copy:!!document.querySelector('[data-bk="copycode"]')};document.getElementById("bkhand").remove();return r});
  t("the connect button opens MY TOOL Basket by name (intent link) and keeps the plain code for copying",/^intent:\/\/link\?u=abc&g=def&d=%5B%5D#Intent;scheme=mytoolbasket;package=com\.vartleaves\.mytool\.basket;end$/.test(cn.href)&&cn.code==="mytoolbasket://link?u=abc&g=def&d=%5B%5D"&&cn.copy,cn);
+ // what the phone sent with an order chosen goes onto that order by itself (inbox item → link on the record, logged)
+ const ph=await pg.evaluate(async()=>{S.isOwner=true;const code="OTH-9901";await writeDoc("parties",code,{code,id:code,name:"My phone",phoneHelper:true,type:"other",status:"active"},"t");const p=live(D.purchases).find(x=>!x.historic);const n=refNum(p);
+  const calls=[];MYTOOL.gwCall=async(op,a)=>{calls.push([op,a]);if(op==="inboxDone")return{ok:true,url:"https://drive.google.com/file/d/PHONE1/view"};return{ok:true,list:[]}};
+  const before=(docOf("purchases",p.no).links||[]).length;const list=[{id:"F1",name:"screen-1.png",party:code,kind:"Payment receipt",note:`For ${n} · Payment receipt — deposit paid`},{id:"F2",name:"NOTE x.txt",party:code,kind:"",note:"no order here"},{id:"F3",name:"inv.pdf",party:"SUP-001",kind:"Invoice",note:`For ${n}`}];
+  const placed=await bkPlace(list);const after=docOf("purchases",p.no).links||[];return{placed,added:after.length-before,last:after[after.length-1],calls:calls.map(c=>c[0]+":"+(c[1]&&c[1].to||"")),log:(D.log||[]).some(l=>l.kind==="phone"&&l.ref===p.no),no:p.no}});
+ t("phone item with an order chosen is put on that order by itself; other items stay in the inbox",ph.placed===1&&ph.added===1&&/Payment receipt/.test(ph.last.label)&&ph.last.from==="phone"&&ph.calls.length===1&&ph.calls[0]==="inboxDone:purchases:"+ph.no&&ph.log,ph);
  t("no page errors",errs.length===0,errs);
  console.log(`\n${ok} pass, ${bad} fail`);await br.close();process.exit(bad?1:0)})();
