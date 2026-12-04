@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     private LinearLayout list;
     private TextView head;
     private Button sendBtn;
-    private TextView accState, ordState;
+    private TextView accState, ordState, briefView;
     private Button accBtn, edgeBtn;
     private TextView edgeState;
 
@@ -83,6 +83,8 @@ public class MainActivity extends Activity {
         tabBox.setOnCheckedChangeListener((b2, on) -> { Basket.prefs(this).edit().putBoolean("tab", on).apply(); if (MtAccess.inst != null) MtAccess.inst.syncTab(); });
         root.addView(tabBox, lp(2));
         ordState = text("", 14, false, MUTED); root.addView(ordState, lp(8));
+        root.addView(text("What MY TOOL says now", 13, true, MUTED), lp(18));
+        briefView = text("", 15, false, 0xFF16202B); briefView.setTextIsSelectable(true); root.addView(briefView, lp(4));
         Button conn = new Button(this); conn.setText("Connect to MY TOOL"); conn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17); conn.setAllCaps(false); conn.setMinHeight(dp(52));
         conn.setOnClickListener(v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Basket.TOOL_URL + "?helper=connect"))); } catch (Exception e) { Toast.makeText(this, "Open mytool.vartleaves.com › Create › Phone helper app", Toast.LENGTH_LONG).show(); } });
         root.addView(conn, lp(4));
@@ -200,6 +202,7 @@ public class MainActivity extends Activity {
         int no = Basket.orders(this).size();
         boolean lk = Basket.linked(this);
         String link = lk ? (Basket.prefs(this).getBoolean("linkOk", true) ? "Connected to MY TOOL: YES ✓ — things go straight into MY TOOL's inbox, MY TOOL does not open.\n" : "Connected to MY TOOL: the link is OFF — press “Connect to MY TOOL” once more.\n") : "Connected to MY TOOL: NO — press the big button “Connect to MY TOOL” below. It opens MY TOOL: tap “Yes, connect”, then “Open MY TOOL Basket”. Once only.\n";
+        { String bt = Basket.briefText(this); briefView.setText(bt.isEmpty() ? "Nothing yet — it comes by itself once MY TOOL is open on the Owner's computer (every 10 minutes) and this app is opened." : bt); }
         ordState.setText(link + (no == 0 ? "Order list: not received yet. In MY TOOL open Create › “Phone helper app” › “Send my open orders to the phone”." : "Order list: " + no + " orders, received " + DateFormat.format("d MMM HH:mm", Basket.ordersAt(this))));
         JSONArray a = Basket.items(this); int n = Basket.waiting(this);
         head.setText(n == 0 ? "Basket is empty" : n + (n == 1 ? " thing waits" : " things wait"));

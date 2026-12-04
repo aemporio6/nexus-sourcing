@@ -27,7 +27,7 @@ function doPost(e){
   try{
     req = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     /* the supplier upload page (upload.html) has no Google sign-in: these two calls are opened by the link's secret only */
-    if(req.op === "supplierInfo"){ var sw = upFind(req.tok); out = sw && !sw.expired ? { ok: true, name: sw.name, orders: sw.orders || [] } : { ok: false, expired: !!(sw && sw.expired) }; }
+    if(req.op === "supplierInfo"){ var sw = upFind(req.tok); out = sw && !sw.expired ? { ok: true, name: sw.name, orders: sw.orders || [], brief: sw.phone ? (sw.brief || null) : undefined } : { ok: false, expired: !!(sw && sw.expired) }; }  /* brief: the Owner phone's short summary (4 Dec 2026) — only for the phone's own link */
     else if(req.op === "supplierUpload"){ try{ out = supplierUpload(req); }catch(ue){ out = { ok: false, error: String(ue && ue.message || ue), status: 400 }; } }
     else out = handle(req);
   }catch(err){
@@ -378,7 +378,7 @@ function mailOut(req, by){ var to = String(req.to || "").trim().toLowerCase(), s
   MailApp.sendEmail(to, subj, body, { name: "MY TOOL — Vartleaves", replyTo: by }); c.put(k, String(n + 1), 21600); try{ logLine("ok mailOut " + to + " by " + by); }catch(_){}
   return { ok: true, to: to, left: 40 - n - 1 }; }
 /* the secret of an upload link is kept on the supplier only for the Owners (so they can copy it again); nobody else ever gets it or can change a link */
-function upStrip(d){ var ps = d.parties || {}; Object.keys(ps).forEach(function(k){ var u = ps[k] && ps[k].upload; if(u && u.t){ ps[k] = JSON.parse(JSON.stringify(ps[k])); delete ps[k].upload.t; } }); }
+function upStrip(d){ var ps = d.parties || {}; Object.keys(ps).forEach(function(k){ var u = ps[k] && ps[k].upload; if(u && (u.t || u.brief)){ ps[k] = JSON.parse(JSON.stringify(ps[k])); delete ps[k].upload.t; delete ps[k].upload.brief; } }); }
 function upReattach(cd, nd){ var o = cd.parties || {}, n = nd.parties || {}; Object.keys(n).forEach(function(k){ if(!n[k]) return; if(o[k] && o[k].upload) n[k].upload = o[k].upload; else delete n[k].upload; }); }
 
 /* ================= access requests (21 Nov 2026) =================
@@ -485,7 +485,7 @@ function upFind(tok){ if(!/^[A-Za-z0-9_-]{24,80}$/.test(String(tok || ""))) retu
   var r = upLook(h); cache.put(ck, JSON.stringify(r), 120); return r; }
 function upLook(h){ var cur = readCurrent(); if(!cur) return null; var ps = cur.json.data.parties || {}, ids = Object.keys(ps);
   for(var i = 0; i < ids.length; i++){ var p = ps[ids[i]], u = p && p.upload; if(!p || p.deletedAt || !u || u.on === false || String(u.h || "").replace(/=+$/, "") !== h.replace(/=+$/, "")) continue; if(u.exp && String(u.exp) < Utilities.formatDate(new Date(), "Europe/London", "yyyy-MM-dd")) return { expired: true }; var pos = cur.json.data.purchases || {}, ord = []; if(u.orders !== false) Object.keys(pos).forEach(function(k){ var o = pos[k]; if(o && !o.deletedAt && o.party === (p.code || ids[i]) && ["closed", "cancelled", "draft"].indexOf(o.status) < 0 && ord.length < 40) ord.push({ k: o.no || k, ref: String(o.yourRef || o.no || k).slice(0, 40) }); });
-    return { code: p.code || ids[i], name: p.name || ids[i], max: +u.max || 30, orders: ord, quiet: !!u.quiet, phone: !!p.phoneHelper }; }
+    return { code: p.code || ids[i], name: p.name || ids[i], max: +u.max || 30, orders: ord, quiet: !!u.quiet, phone: !!p.phoneHelper, brief: p.phoneHelper && u.brief ? u.brief : null }; }
   return null; }
 function inboxRoot(){ var it = DriveApp.getFoldersByName(INBOX_FOLDER), me = selfEmail(); while(it.hasNext()){ var f = it.next(); try{ if(f.getOwner().getEmail().toLowerCase() === me) return f; }catch(_){ return f; } } return DriveApp.createFolder(INBOX_FOLDER); }
 function upSafe(s, n){ return String(s || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/^\.+/, "").slice(0, n || 120); }

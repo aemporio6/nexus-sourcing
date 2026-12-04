@@ -47,5 +47,13 @@ ok(r.ok && r.rejected && !G.call({ op: "inboxList", token: "T_A" }).list.some(f 
   pr = G.call({ op: "supplierUpload", tok: ptok, name: "NOTE x.txt", mime: "text/plain", b64, note: "no order here" });
   ok(pr.ok && !pr.placed && G.call({ op: "inboxList", token: "T_A" }).list.some(f => f.name === "NOTE x.txt"), "without an order it waits in the inbox as before");
   pr = G.call({ op: "supplierUpload", tok, name: "sup.pdf", mime: "application/pdf", b64, note: `For ${po3}` });
-  ok(pr.ok && !pr.placed, "a SUPPLIER's file is never placed by itself, whatever its note says"); }
+  ok(pr.ok && !pr.placed, "a SUPPLIER's file is never placed by itself, whatever its note says");
+  /* the phone's brief (4 Dec 2026): only the phone's own link reads it; nobody but the Owners gets it with the data */
+  { const c2 = G.call({ op: "read", token: "T_A" }); const nb2 = clone(c2.file); nb2.data.parties["OTH-9901"].upload.brief = { n: 1, owe: "£10.00", orders: [{ k: "001", t: "001 · test", left: "¥5.00", next: "Pay the deposit" }] };
+    ok(G.call({ op: "write", token: "T_A", base: c2.version, body: nb2 }).ok, "the Owner's MY TOOL saves the phone brief");
+    Object.keys(G.drive.cache || {}).forEach(k => { if(k.startsWith("upf:")) delete G.drive.cache[k]; });
+    const pi = G.call({ op: "supplierInfo", tok: ptok }); ok(pi.ok && pi.brief && pi.brief.orders[0].left === "¥5.00" && pi.brief.owe === "£10.00", "the phone's link reads its brief");
+    const si = G.call({ op: "supplierInfo", tok }); ok(si.ok && si.brief === undefined, "a supplier's link never gets a brief");
+    const f2 = G.call({ op: "read", token: "T_FIN" }); ok(f2.file.data.parties["OTH-9901"] && !f2.file.data.parties["OTH-9901"].upload.brief, "Finance (not an Owner) never receives the brief with the data");
+    ok(!!G.call({ op: "read", token: "T_A" }).file.data.parties["OTH-9901"].upload.brief, "the Owner still has it"); } }
 console.log(fails ? `\n${fails} FAILED` : "\nALL PASS"); process.exit(fails ? 1 : 0);

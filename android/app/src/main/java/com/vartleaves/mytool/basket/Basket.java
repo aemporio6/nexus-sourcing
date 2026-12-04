@@ -188,9 +188,25 @@ final class Basket {
             try { JSONObject r = new JSONObject(post(prefs(c).getString("gid", ""), new JSONObject().put("op", "supplierInfo").put("tok", prefs(c).getString("tok", ""))));
                 ok = r.optBoolean("ok"); t = ok ? "checked " + android.text.format.DateFormat.format("HH:mm", System.currentTimeMillis()) : r.optBoolean("expired") ? "the link has expired — press Connect again" : "the link was switched off in MY TOOL — press Connect again";
                 prefs(c).edit().putBoolean("linkOk", ok).putLong("linkAt", System.currentTimeMillis()).apply();
+                /* the short brief MY TOOL keeps for this phone (4 Dec 2026): open orders, what is left to pay, next step */
+                JSONObject br = ok ? r.optJSONObject("brief") : null;
+                if (br != null) { prefs(c).edit().putString("brief", br.toString()).putLong("briefAt", System.currentTimeMillis()).apply();
+                    JSONArray bo = br.optJSONArray("orders"), names = new JSONArray(); if (bo != null) for (int i = 0; i < bo.length(); i++) { JSONObject o = bo.optJSONObject(i); if (o != null && !o.optString("t").isEmpty()) names.put(o.optString("t")); }
+                    if (names.length() > 0) setOrders(c, names.toString()); }
             } catch (Exception e) { t = "could not reach MY TOOL just now (no internet?) — still connected"; ok = true; }
             final boolean fo = ok; final String ft = t; main.post(() -> cb.checked(fo, ft)); }).start();
     }
+
+    /** The brief as lines for the main screen ("" when MY TOOL has not sent one yet). */
+    static String briefText(Context c) {
+        try { String raw = prefs(c).getString("brief", ""); if (raw.isEmpty()) return ""; JSONObject b = new JSONObject(raw); StringBuilder sb = new StringBuilder();
+            if (!b.optString("owe").isEmpty()) sb.append("Still to pay suppliers: ").append(b.optString("owe")).append("\n");
+            JSONArray a = b.optJSONArray("orders"); int shown = 0;
+            if (a != null) for (int i = 0; i < a.length() && shown < 12; i++) { JSONObject o = a.optJSONObject(i); if (o == null) continue; String left = o.optString("left"), nx = o.optString("next");
+                if (left.isEmpty() && nx.isEmpty()) continue; shown++; sb.append("\n").append(o.optString("t")); if (!left.isEmpty()) sb.append("\n   to pay ").append(left); if (!nx.isEmpty()) sb.append("\n   next: ").append(nx); }
+            sb.append("\n\nfrom MY TOOL ").append(android.text.format.DateFormat.format("d MMM HH:mm", prefs(c).getLong("briefAt", 0)));
+            return sb.toString().trim();
+        } catch (Exception e) { return ""; } }
 
     static void unlink(Context c) { prefs(c).edit().remove("tok").remove("gid").apply(); }
 
