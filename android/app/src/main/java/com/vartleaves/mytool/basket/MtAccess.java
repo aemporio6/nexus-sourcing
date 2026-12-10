@@ -40,11 +40,20 @@ public class MtAccess extends AccessibilityService {
     @Override public void onInterrupt() { }
     /** file names on the screen right now (the pressed / selected item first) */
     java.util.ArrayList<String> names = new java.util.ArrayList<>(), hintWords = new java.util.ArrayList<>(); boolean fileLike;
-    void look(AccessibilityEvent e) {
+    /** show the button AT ONCE, then read the screen in the background and add the file's name when found */
+    void quick(AccessibilityEvent e) {
         names = new java.util.ArrayList<>(); hintWords = new java.util.ArrayList<>(); fileLike = false;
-        try { AccessibilityNodeInfo src = e == null ? null : e.getSource(); fileLike = FileFind.looksLikeFile(src); if (fileLike) hintWords = FileFind.hints(src); } catch (Exception ignored) { }
-        try { names.addAll(FileFind.namesIn(sel)); } catch (Exception ignored) { }
-        try { AccessibilityNodeInfo src = e == null ? null : e.getSource(); for (String n : FileFind.namesOnScreen(src, getRootInActiveWindow())) if (!names.contains(n) && names.size() < 2) names.add(n); } catch (Exception ignored) { }
+        AccessibilityNodeInfo src = null; try { src = e == null ? null : e.getSource(); } catch (Exception ignored) { }
+        showPill();
+        final AccessibilityNodeInfo s0 = src; final String sl = sel;
+        new Thread(() -> {
+            java.util.ArrayList<String> ns = new java.util.ArrayList<>(), hw = new java.util.ArrayList<>(); boolean fl = false;
+            try { ns.addAll(FileFind.namesIn(sl)); } catch (Exception ignored) { }
+            try { fl = FileFind.looksLikeFile(s0); if (fl) hw = FileFind.hints(s0); } catch (Exception ignored) { }
+            try { for (String n : FileFind.namesOnScreen(s0, getRootInActiveWindow())) if (!ns.contains(n) && ns.size() < 2) ns.add(n); } catch (Exception ignored) { }
+            final java.util.ArrayList<String> fns = ns, fhw = hw; final boolean ffl = fl;
+            if (!fns.isEmpty() || ffl) h.post(() -> { if (pill == null) return; names = fns; hintWords = fhw; fileLike = ffl; showPill(); });
+        }).start();
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
@@ -62,11 +71,11 @@ public class MtAccess extends AccessibilityService {
                 if (full == null) { AccessibilityNodeInfo n = e.getSource(); if (n != null) full = n.getText(); }
                 if (full != null && a >= 0 && b > a && b <= full.length()) {
                     String s = full.subSequence(a, b).toString();
-                    if (s.trim().length() >= 2) { sel = s; look(e); showPill(); }
+                    if (s.trim().length() >= 2) { sel = s; quick(e); }
                 }
             } else if (t == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
                 /* a long press is how a message, a photo or a word gets picked in WhatsApp, WeChat, Gallery… */
-                sel = ""; look(e); showPill();
+                sel = ""; quick(e);
             } else if (t == AccessibilityEvent.TYPE_VIEW_CLICKED) {
                 StringBuilder sb = new StringBuilder();
                 if (e.getContentDescription() != null) sb.append(e.getContentDescription()).append(' ');
@@ -74,7 +83,7 @@ public class MtAccess extends AccessibilityService {
                 List<CharSequence> tx = e.getText();
                 if (tx != null) for (CharSequence c : tx) if (c != null) sb.append(c).append(' ');
                 String l = sb.toString().trim().toLowerCase();
-                if (l.length() > 0 && l.length() <= 60 && (l.contains("copy") || l.contains("复制") || l.contains("拷贝"))) { sel = ""; look(e); showPill(); }
+                if (l.length() > 0 && l.length() <= 60 && (l.contains("copy") || l.contains("复制") || l.contains("拷贝"))) { sel = ""; quick(e); }
             }
         } catch (Exception ignored) { }
     }
@@ -95,7 +104,7 @@ public class MtAccess extends AccessibilityService {
         if (tab != null || wm == null) return;
         try {
             View v = new View(this); GradientDrawable bg = new GradientDrawable(); bg.setColor(0xCC1F4E79); float r = dp(8); bg.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r}); v.setBackground(bg);
-            v.setContentDescription("MY TOOL button"); v.setOnClickListener(x -> { sel = ""; look(null); showPill(); });
+            v.setContentDescription("MY TOOL button"); v.setOnClickListener(x -> { sel = ""; quick(null); });
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(dp(14), dp(72), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL; wm.addView(v, lp); tab = v;
         } catch (Exception ignored) { tab = null; }

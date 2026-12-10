@@ -257,6 +257,7 @@ public class MainActivity extends Activity {
         ordState.setText(link + (no == 0 ? "Order list: not received yet. In MY TOOL open Create › “Phone helper app” › “Send my open orders to the phone”." : "Order list: " + no + " orders, received " + DateFormat.format("d MMM HH:mm", Basket.ordersAt(this))));
         JSONArray a = Basket.items(this); int n = Basket.waiting(this);
         head.setText(n == 0 ? "Basket is empty" : n + (n == 1 ? " thing waits" : " things wait"));
+        try { String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; setTitle("MY TOOL Basket · build " + vn.replaceAll(".*\\.", "")); } catch (Exception ignored) { }
         sendBtn.setEnabled(n > 0); sendBtn.setText(n > 0 ? "Send " + n + " to MY TOOL" : "Send to MY TOOL");
         list.removeAllViews();
         if (a.length() == 0) { list.addView(text("Nothing here yet.", 15, false, MUTED)); return; }
