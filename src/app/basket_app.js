@@ -86,7 +86,7 @@ function bkBrief(){const cut=s=>String(s||"").slice(0,70);const open=live(D.purc
  let oweG=0;const orders=open.map(p=>{let st={outstandingCur:0};try{st=poState(p)}catch(_){}const left=st.outstandingCur>1?fmt(st.outstandingCur,p.cur):"";try{if(st.outstandingCur>1)oweG+=toGbp(st.outstandingCur,p.cur,today())||0}catch(_){}
   let nx="";try{nx=ofNextText(p).replace(/^Next:\s*/,"")}catch(_){}const o={k:refNum(p),t:cut(refLine(p)),left,next:cut(nx)};
   /* extra facts so the phone can match a file to this order with evidence (only numbers/codes/names already on the order) */
-  try{if(p.piNo)o.pi=String(p.piNo).slice(0,30);if(p.folderNo)o.folder=String(p.folderNo).slice(0,12);if(p.party){const n=pname(p.party);if(n)o.sup=cut(n)}
+  try{if(p.piNo)o.pi=String(p.piNo).slice(0,30);if(p.folderNo)o.folder=String(p.folderNo).slice(0,12);if(p.party){const pr=(D.parties||[]).find(x=>x&&(x.code===p.party||x.id===p.party));const n=(pr&&pr.name)||pname(p.party);if(n)o.sup=cut(n)}
    const sk=[...new Set((p.lines||[]).map(l=>l&&l.sku).filter(Boolean))].slice(0,12);if(sk.length)o.skus=sk;
    const tt=poTotal(p);if(tt>0)o.total=Math.round(tt*100)/100;o.cur=p.cur||"RMB";if(st.outstandingCur>1)o.leftN=Math.round(st.outstandingCur*100)/100}catch(_){}
   return o});
