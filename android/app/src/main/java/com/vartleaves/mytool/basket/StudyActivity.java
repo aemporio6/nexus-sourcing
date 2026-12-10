@@ -59,6 +59,7 @@ public class StudyActivity extends Activity {
         ScrollView sv = new ScrollView(this); sv.setBackgroundColor(Color.WHITE); sv.setFillViewport(true);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(16), dp(16), dp(16), dp(32)); sv.addView(root);
         root.addView(text("Files → MY TOOL", 22, true, INK));
+        root.addView(text("The app reads each file here and suggests what it is and which order. Nothing goes to MY TOOL until you press Send.", 13, false, 0xFF5B6673));
         root.addView(text("Choose files. Each one is read on this phone: what it is, which order it fits and why. Fix it if you want, then send it as it is or changed.", 15, false, MUTED), lp(4));
         LinearLayout top = new LinearLayout(this); top.setOrientation(LinearLayout.HORIZONTAL);
         top.addView(btn("📄 Choose files", v -> pick()));

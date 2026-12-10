@@ -143,11 +143,11 @@ public class EditorActivity extends Activity {
     private void pickFrom(String title, String[] items, boolean stamp) {
         android.widget.GridLayout g = new android.widget.GridLayout(this); g.setColumnCount(stamp ? 2 : 6); g.setPadding(dp(8), dp(8), dp(8), dp(8));
         final AlertDialog[] dl = new AlertDialog[1];
-        for (String it : items) { TextView t = new TextView(this); t.setText(it); t.setTextSize(stamp ? 15 : (it.length() <= 2 ? 26 : 16)); t.setGravity(Gravity.CENTER); t.setPadding(dp(6), dp(8), dp(6), dp(8)); t.setTextColor(0xFF16202B);
+        for (String it : items) { TextView t = new TextView(this); t.setText(it); t.setTextSize(stamp ? 15 : (it.length() <= 2 ? 26 : 16)); t.setGravity(Gravity.CENTER); t.setPadding(dp(6), dp(8), dp(6), dp(8)); t.setTextColor(0xFF16202B); t.setBackgroundColor(0xFFF3F5F8);
             t.setOnClickListener(v -> { ed.addSign(it, stamp); if (dl[0] != null) dl[0].dismiss(); });
-            android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams(); lp.width = stamp ? dp(140) : dp(48); g.addView(t, lp); }
-        android.widget.ScrollView sv = new android.widget.ScrollView(this); sv.addView(g);
-        dl[0] = new AlertDialog.Builder(this).setTitle(title + " — tap one").setView(sv).setNegativeButton("Close", null).show();
+            android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams(); lp.width = stamp ? dp(140) : dp(48); lp.setMargins(dp(2), dp(2), dp(2), dp(2)); g.addView(t, lp); }
+        android.widget.ScrollView sv = new android.widget.ScrollView(this); g.setBackgroundColor(0xFFFFFFFF); sv.setBackgroundColor(0xFFFFFFFF); sv.addView(g);
+        dl[0] = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setTitle(title + " — tap one").setView(sv).setNegativeButton("Close", null).show();
     }
     private void textStyle() {
         Sh s = ed.selected != null && ed.selected.type == TEXT ? ed.selected : null;
@@ -160,7 +160,7 @@ public class EditorActivity extends Activity {
         android.widget.Spinner sp = new android.widget.Spinner(this); sp.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"Normal", "Serif (book)", "Typewriter", "Handwriting", "Narrow"})); sp.setSelection(fo); l.addView(sp);
         TextView hs = new TextView(this); hs.setText("Size"); hs.setPadding(0, dp(8), 0, 0); l.addView(hs);
         android.widget.Spinner sz = new android.widget.Spinner(this); sz.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"(keep)", "Small", "Normal", "Heading", "Big heading", "Huge"})); l.addView(sz);
-        new AlertDialog.Builder(this).setTitle(s != null ? "Style of the chosen words" : "Style for new words").setView(l).setPositiveButton("Apply", (d, w) -> {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setTitle(s != null ? "Style of the chosen words" : "Style for new words").setView(l).setPositiveButton("Apply", (d, w) -> {
             int ns = 0; for (int i = 0; i < 5; i++) if (cb[i].isChecked()) ns |= bit[i];
             float[] mult = {0, .6f, 1f, 1.6f, 2.3f, 3.4f}; float base = Math.max(ed.base.getWidth(), ed.base.getHeight()) / 300f * 9;
             if (s != null) { s.style = ns; s.font = sp.getSelectedItemPosition(); s.fill = bg.isChecked(); if (sz.getSelectedItemPosition() > 0) s.w = base * mult[sz.getSelectedItemPosition()]; ed.commit(); }
@@ -169,14 +169,14 @@ public class EditorActivity extends Activity {
     }
     private void resize() {
         final String[] o = {"Same size", "75 %", "50 %", "33 %", "25 %"}; final float[] f = {1, .75f, .5f, .33f, .25f};
-        new AlertDialog.Builder(this).setTitle("Resize — now " + ed.base.getWidth() + " × " + ed.base.getHeight()).setItems(o, (d, w) -> ed.scale(f[w])).show();
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setTitle("Resize — now " + ed.base.getWidth() + " × " + ed.base.getHeight()).setItems(o, (d, w) -> ed.scale(f[w])).show();
     }
     private void light() {
         LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(dp(18), dp(8), dp(18), dp(8));
         TextView a = new TextView(this); a.setText("Light"); SeekBar br = new SeekBar(this); br.setMax(200); br.setProgress(100);
         TextView c = new TextView(this); c.setText("Contrast"); SeekBar ct = new SeekBar(this); ct.setMax(200); ct.setProgress(100);
         l.addView(a); l.addView(br); l.addView(c); l.addView(ct);
-        new AlertDialog.Builder(this).setTitle("Light / contrast").setView(l).setPositiveButton("Apply", (d, w) -> ed.light((br.getProgress() - 100) * 1.2f, ct.getProgress() / 100f)).setNegativeButton("Cancel", null).show();
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setTitle("Light / contrast").setView(l).setPositiveButton("Apply", (d, w) -> ed.light((br.getProgress() - 100) * 1.2f, ct.getProgress() / 100f)).setNegativeButton("Cancel", null).show();
     }
     private boolean write(File f) {
         try { Bitmap r = ed.flatten(); try (FileOutputStream o = new FileOutputStream(f)) { r.compress(f.getName().toLowerCase().endsWith(".png") ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 92, o); }
@@ -190,7 +190,7 @@ public class EditorActivity extends Activity {
     }
     private void leave() {
         if (ed.undo.size() <= 1) { finish(); return; }
-        new AlertDialog.Builder(this).setMessage("Keep the changes?").setPositiveButton("Keep", (d, w) -> saveAndClose()).setNegativeButton("Throw away", (d, w) -> finish()).setNeutralButton("Stay", null).show();
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setMessage("Keep the changes?").setPositiveButton("Keep", (d, w) -> saveAndClose()).setNegativeButton("Throw away", (d, w) -> finish()).setNeutralButton("Stay", null).show();
     }
     @Override public void onBackPressed() { leave(); }
 
@@ -374,7 +374,7 @@ public class EditorActivity extends Activity {
     interface Got { void got(String t); }
     private void ask(String start, Got g) {
         EditText e = new EditText(this); e.setText(start); e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES); e.setMinLines(2);
-        new AlertDialog.Builder(this).setTitle("Words on the picture").setView(e).setPositiveButton("OK", (d, w) -> g.got(e.getText().toString())).setNegativeButton("Cancel", null).show();
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert).setTitle("Words on the picture").setView(e).setPositiveButton("OK", (d, w) -> g.got(e.getText().toString())).setNegativeButton("Cancel", null).show();
     }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 }
