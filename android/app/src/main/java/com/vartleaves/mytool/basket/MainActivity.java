@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(20), dp(20), dp(20), dp(32)); sv.addView(root);
 
         head = text("", 24, true, INK); root.addView(head);
+        Button fileBtn = new Button(this); fileBtn.setText("📄 A file → MY TOOL (PDF, Word, Excel, picture…)"); fileBtn.setAllCaps(false); fileBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        fileBtn.setOnClickListener(v -> startActivity(new Intent(this, StudyActivity.class))); root.addView(fileBtn, lp(10));
         root.addView(text("Share anything to “MY TOOL basket” from WhatsApp, WeChat, Gallery or Files — or select text and choose “MY TOOL basket”. It waits here until you send it. Nothing leaves the phone by itself.", 15, false, MUTED), lp(6));
 
         edgeState = text("", 16, true, INK); root.addView(edgeState, lp(18));
@@ -96,8 +98,6 @@ public class MainActivity extends Activity {
 
         sendBtn = new Button(this); sendBtn.setText("Send to MY TOOL"); sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17); sendBtn.setMinHeight(dp(56));
         sendBtn.setOnClickListener(v -> doSend()); root.addView(sendBtn, lp(18));
-        Button fileBtn = new Button(this); fileBtn.setText("📄 A file → MY TOOL (PDF, Word, Excel, picture…)"); fileBtn.setAllCaps(false); fileBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        fileBtn.setOnClickListener(v -> startActivity(new Intent(this, StudyActivity.class))); root.addView(fileBtn, lp(6));
 
         LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
         Button paste = new Button(this); paste.setText("Add what I copied"); paste.setOnClickListener(v -> addCopied());
@@ -200,6 +200,7 @@ public class MainActivity extends Activity {
                 for (String t : new String[]{"PAYMENT RECEIPT", "Paid to Testco Hardware", "Amount 23,200.00 RMB", "For order 953"}) { cv.drawText(t, 40, y, pt); y += 80; }
                 java.io.File bf = new java.io.File(dd, "b-receipt.png"); try (java.io.FileOutputStream o = new java.io.FileOutputStream(bf)) { bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); } us.add(android.net.Uri.fromFile(bf)); }
             startActivity(new Intent(this, StudyActivity.class).putParcelableArrayListExtra("uris", us).putExtra("pick", false)); } catch (Exception ignored) { } }
+        if (i != null && i.getBooleanExtra("demoPill", false)) { i.removeExtra("demoPill"); if (MtAccess.inst != null) MtAccess.inst.showPill(); }
         if (i != null && i.getBooleanExtra("demoText", false)) { i.removeExtra("demoText"); startActivity(new Intent(this, PanelActivity.class).putExtra("text", "Tracking 1Z999AA10123456784")); }
     }
     @Override protected void onResume() { super.onResume(); EdgeService.startIfWanted(this); refresh(); Basket.check(this, (ok, t) -> { if (!isFinishing()) refresh(); }); Basket.notifyBasket(this); if (head != null) head.postDelayed(this::refresh, 700); }

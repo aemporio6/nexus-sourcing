@@ -41,6 +41,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: MYTOOL-Basket }
       - name: Enable KVM
@@ -126,6 +127,20 @@ jobs:
             adb shell input swipe 500 1600 500 400 600 && sleep 2
             adb shell uiautomator dump /sdcard/s3.xml && adb shell cat /sdcard/s3.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -60
             adb shell screencap -p /sdcard/study.png && adb pull /sdcard/study.png study.png || true
+            echo "=== OWNER'S WAY: screen button → 📄 A file → Choose → pick the PDF ==="
+            adb push study-demo/a-invoice.pdf /sdcard/Download/a-invoice.pdf
+            adb shell am force-stop com.vartleaves.mytool.basket
+            adb shell am start -n com.vartleaves.mytool.basket/.MainActivity
+            sleep 4
+            adb shell uiautomator dump /sdcard/m.xml && adb shell cat /sdcard/m.xml | tr '>' '>\n' | grep -o 'text="[^"]\{3,90\}"' | head -6
+            adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --ez demoPill true
+            sleep 2
+            python3 .github/scripts/tap.py "a file"
+            sleep 4
+            adb shell uiautomator dump /sdcard/k.xml && adb shell cat /sdcard/k.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,90\}"' | head -20
+            python3 .github/scripts/tap.py "a-invoice"
+            sleep 15
+            adb shell uiautomator dump /sdcard/r.xml && adb shell cat /sdcard/r.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -30
             adb logcat -d -s MTStudy:V | tail -30
             adb logcat -d -s AndroidRuntime:E | tail -40
       - uses: actions/upload-artifact@v4

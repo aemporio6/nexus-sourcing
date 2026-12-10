@@ -105,6 +105,10 @@ public class MtAccess extends AccessibilityService {
                 View line = new View(this); line.setBackgroundColor(0x55FFFFFF);
                 TextView b = part("This screen", false); b.setContentDescription("Send a picture of this screen to MY TOOL");
                 b.setOnClickListener(v -> { hidePill(); h.postDelayed(this::shoot, 350); });
+                TextView fl = part("📄 A file", false); fl.setContentDescription("Choose a file (PDF, Word, Excel, picture) for MY TOOL");
+                fl.setOnClickListener(v -> { hidePill(); try { startActivity(new Intent(this, StudyActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } });
+                View line2 = new View(this); line2.setBackgroundColor(0x55FFFFFF);
+                if (EdgeService.btnOn(this, "file")) { box.addView(fl); box.addView(line2, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)); }
                 box.addView(a); box.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)); box.addView(b);
                 WindowManager.LayoutParams lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
                         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
