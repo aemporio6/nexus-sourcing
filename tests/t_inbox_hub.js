@@ -1,0 +1,21 @@
+// Marhala 4: one Inbox from every door + receipt picture amount check. Invented records.
+process.env.MT_URL=process.env.MT_URL||"http://localhost:8093/index.html?demo";const h=require("./imp/h.js");
+(async()=>{const {br,pg,errs}=await h.open();let ok=0,bad=0;const t=(n,c,x)=>{c?ok++:bad++;console.log((c?"PASS ":"FAIL ")+n+(c?"":" → "+String(JSON.stringify(x)).slice(0,700)))};
+ const R=await pg.evaluate(()=>{S.isOwner=true;D.parties.push({code:"OTH-0951",id:"OTH-0951",name:"My phone",phoneHelper:true,type:"other"});const sup=(D.parties||[]).find(p=>p.type==="supplier");
+  S.slIn={at:Date.now(),list:[{id:"f1",name:"CI 074.xlsx",party:sup.code,at:"2026-12-09T10:00:00Z",note:"For 074"},{id:"f2",name:"receipt.jpg",party:"OTH-0951",at:"2026-12-10T08:00:00Z",note:"For 074 · Payment receipt"}]};
+  S.inboxNew=[{id:"d1",name:"packing list.xlsx",modifiedTime:"2026-12-08T09:00:00Z"}];S.shN=2;slLoad=async()=>{};
+  const L=ibItems();return{n:L.length,src:L.map(x=>x.src),first:L[0].what}});
+ t("one list from every door: phone, supplier, Drive inbox, shared",R.n===4&&["phone","supplier","drive","share"].every(s=>R.src.includes(s)),R);
+ t("newest first",R.first==="receipt.jpg",R);
+ await pg.evaluate(()=>ibOpen());await pg.waitForTimeout(300);
+ let w=await pg.evaluate(()=>document.getElementById("ibwin").innerText);t("Inbox window shows the count and each item with its door",/4 waiting/.test(w)&&/My phone/.test(w)&&/Drive inbox/.test(w)&&/Check & place/.test(w),w.slice(0,600));
+ await pg.evaluate(()=>[...document.querySelectorAll('[data-ib="f"]')].find(b=>b.dataset.s==="phone").click());await pg.waitForTimeout(100);
+ w=await pg.evaluate(()=>document.getElementById("ibwin").innerText);t("filter by door (Phone) shows only the phone item",/receipt\.jpg/.test(w)&&!/CI 074/.test(w),w.slice(0,500));
+ await pg.evaluate(()=>{document.getElementById("ibwin").remove();S._att=null;go("home")});await pg.waitForTimeout(800);
+ t("Home: one Inbox line with the count",await pg.evaluate(()=>{const t=document.querySelector(".ibline")?.innerText||"";const m=t.match(/Inbox: (\d+) thing/);return!!m&&+m[1]===ibItems().length}));
+ const J=await pg.evaluate(()=>{const x={no:"PAY-X",amount:1500,cur:"RMB"};return[rcJudge(x,{amounts:[1500.00,12.5]}),rcJudge(x,{amounts:[1490]}),rcJudge(x,{amounts:[1340,22]}),rcJudge(x,{amounts:[]})]});
+ t("receipt amount judged: same (exact / within 1%) = ok, different = mismatch, nothing read = unknown",JSON.stringify(J)==='["ok","ok","mismatch","unknown"]',J);
+ const H=await pg.evaluate(()=>{D.payments.push({no:"PAY-26-0951",id:"PAY-26-0951",party:(D.parties||[]).find(p=>p.type==="supplier").code,cur:"RMB",amount:1500,date:today(),status:"paid",allocations:[]});localStorage.setItem("mt_rcin",JSON.stringify({"PAY-26-0951":{amounts:[1340],main:1340,cur:"RMB"}}));return healthRun(true).issues.filter(i=>i.rule==="rcamt").map(i=>i.text)});
+ t("a receipt picture showing another amount is listed in Data health",H.some(x=>/PAY-26-0951.*1,340/.test(x)),H);
+ t("no page errors",!errs.length,errs);
+ console.log(`\n${ok} passed, ${bad} failed`);await br.close();process.exit(bad?1:0)})();
