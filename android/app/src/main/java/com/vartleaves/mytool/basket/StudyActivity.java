@@ -78,6 +78,7 @@ public class StudyActivity extends Activity {
         try { startActivityForResult(i, PICK); } catch (Exception e) { Toast.makeText(this, "No file chooser on this phone", Toast.LENGTH_LONG).show(); }
     }
     @Override protected void onActivityResult(int req, int res, Intent d) {
+        if (req == EDIT) { super.onActivityResult(req, res, d); Item it = editing; editing = null; if (res == RESULT_OK && it != null && editOut != null) replace(it, editOut, it.name.replaceAll("\\.[A-Za-z0-9]{2,5}$", "") + "-edited.png", "image/png"); return; }
         super.onActivityResult(req, res, d); if (req != PICK || res != RESULT_OK || d == null) { if (items.isEmpty()) finish(); return; }
         if (d.getClipData() != null) for (int k = 0; k < d.getClipData().getItemCount(); k++) add(d.getClipData().getItemAt(k).getUri()); else if (d.getData() != null) add(d.getData());
     }
@@ -122,7 +123,7 @@ public class StudyActivity extends Activity {
         it.note = new EditText(this); it.note.setHint("Note (optional)"); it.note.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES); it.note.setTextColor(INK); c.addView(it.note);
         LinearLayout tools = new LinearLayout(this); tools.setOrientation(LinearLayout.HORIZONTAL);
         if ("image".equals(s.typeKey) || "shot".equals(s.typeKey)) {
-            tools.addView(btn("✂ Cut / mark", v -> cut(it))); tools.addView(btn("↻ Rotate", v -> rotate(it))); tools.addView(btn("Smaller", v -> smaller(it))); tools.addView(btn("→ PDF", v -> toPdf(it)));
+            tools.addView(btn("✏️ Edit (draw, text, stickers…)", v -> edit(it))); tools.addView(btn("✂ Cut / mark", v -> cut(it))); tools.addView(btn("↻ Rotate", v -> rotate(it))); tools.addView(btn("Smaller", v -> smaller(it))); tools.addView(btn("→ PDF", v -> toPdf(it)));
         } else if ("pdf".equals(s.typeKey)) {
             tools.addView(btn("Pages…", v -> pages(it))); tools.addView(btn("↻ Rotate", v -> rotatePdf(it))); tools.addView(btn("Page → picture", v -> pageToPicture(it)));
         }
@@ -134,6 +135,8 @@ public class StudyActivity extends Activity {
 
     /* ---------- tools ---------- */
     private File newFile(Item it, String suffix, String ext) { File dir = new File(getCacheDir(), "study"); dir.mkdirs(); String base = it.name.replaceAll("\\.[A-Za-z0-9]{2,5}$", ""); return new File(dir, System.currentTimeMillis() + "_" + base + suffix + "." + ext); }
+    private static final int EDIT = 42; private Item editing; private File editOut;
+    private void edit(Item it) { try { editing = it; editOut = newFile(it, "-edited", "png"); startActivityForResult(new Intent(this, EditorActivity.class).putExtra("in", it.file.getAbsolutePath()).putExtra("out", editOut.getAbsolutePath()), EDIT); } catch (Exception e) { toast("Could not open the editor: " + e.getMessage()); } }
     private void replace(Item it, File f, String name, String mime) { it.file = f; it.name = name; it.mime = mime; study(it); }
     private void rotate(Item it) { new Thread(() -> { try { Bitmap b = Reader.decode(it.file, 3000); Matrix m = new Matrix(); m.postRotate(90); Bitmap r = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true); File f = newFile(it, "", "jpg"); try (OutputStream o = new FileOutputStream(f)) { r.compress(Bitmap.CompressFormat.JPEG, 92, o); } runOnUiThread(() -> replace(it, f, f.getName().replaceFirst("^\\d+_", ""), "image/jpeg")); } catch (Exception e) { toast("Could not rotate: " + e.getMessage()); } }).start(); }
     private void smaller(Item it) { new Thread(() -> { try { Bitmap b = Reader.decode(it.file, 1600); File f = newFile(it, "-small", "jpg"); try (OutputStream o = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.JPEG, 80, o); } long before = it.file.length(); runOnUiThread(() -> { replace(it, f, f.getName().replaceFirst("^\\d+_", ""), "image/jpeg"); toast((before / 1024) + " KB → " + (f.length() / 1024) + " KB"); }); } catch (Exception e) { toast("Could not make it smaller: " + e.getMessage()); } }).start(); }

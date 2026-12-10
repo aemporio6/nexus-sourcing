@@ -150,6 +150,18 @@ jobs:
             adb shell "am start -n com.vartleaves.mytool.basket/.MainActivity --es demoFind 'Invoice WAP-953.pdf - 1 page - PDF'"
             sleep 15
             adb shell uiautomator dump /sdcard/f.xml && adb shell cat /sdcard/f.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -16
+            echo "=== EDITOR: every kind of mark, stickers, stamp, undo/redo, rotate, mirror, resize, then a finger stroke and Done ==="
+            adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --ez demoEdit true
+            sleep 6
+            adb shell uiautomator dump /sdcard/e.xml && adb shell cat /sdcard/e.xml | tr '>' '>\n' | grep -o 'text="[^"]\{1,60\}"' | head -60
+            python3 .github/scripts/tap.py "pen"
+            adb shell input swipe 300 700 700 900 300
+            python3 .github/scripts/tap.py "stickers"
+            sleep 2
+            adb shell uiautomator dump /sdcard/e2.xml && adb shell cat /sdcard/e2.xml | tr '>' '>\n' | grep -o 'text="[^"]\{1,40\}"' | head -12
+            python3 .github/scripts/tap.py "close"
+            python3 .github/scripts/tap.py "done"
+            sleep 2
             adb logcat -d -s MTStudy:V | tail -30
             adb logcat -d -s AndroidRuntime:E | tail -40
       - uses: actions/upload-artifact@v4

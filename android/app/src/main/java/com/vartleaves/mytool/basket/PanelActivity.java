@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
@@ -76,7 +77,9 @@ public class PanelActivity extends Activity {
                 cut.setOnClickListener(v -> { cropView.setDrawMode(false); cut.setTypeface(Typeface.DEFAULT_BOLD); pen.setTypeface(Typeface.DEFAULT); });
                 pen.setOnClickListener(v -> { cropView.setDrawMode(true); pen.setTypeface(Typeface.DEFAULT_BOLD); cut.setTypeface(Typeface.DEFAULT); Toast.makeText(this, "Draw on the picture with your finger", Toast.LENGTH_SHORT).show(); });
                 reset.setOnClickListener(v -> cropView.reset());
-                tools.addView(cut, new LinearLayout.LayoutParams(0, dp(48), 1)); tools.addView(pen, new LinearLayout.LayoutParams(0, dp(48), 1.3f)); tools.addView(reset, new LinearLayout.LayoutParams(0, dp(48), 1.5f));
+                final Button edit = small("✏️ Edit"); edit.setTypeface(Typeface.DEFAULT_BOLD);
+                edit.setOnClickListener(v -> { try { startActivityForResult(new Intent(this, EditorActivity.class).putExtra("in", shot).putExtra("out", shot), 43); } catch (Exception e) { Toast.makeText(this, "Could not open the editor", Toast.LENGTH_SHORT).show(); } });
+                tools.addView(cut, new LinearLayout.LayoutParams(0, dp(48), 1)); tools.addView(pen, new LinearLayout.LayoutParams(0, dp(48), 1.3f)); tools.addView(reset, new LinearLayout.LayoutParams(0, dp(48), 1.5f)); tools.addView(edit, 0, new LinearLayout.LayoutParams(0, dp(48), 1.2f));
                 root.addView(tools);
             }
             root.addView(cap("Write something with it (optional)"));
@@ -192,5 +195,10 @@ public class PanelActivity extends Activity {
             Basket.addText(this, t, "screen", f, kind);
         }
         done = true; return true;
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent d) {
+        super.onActivityResult(req, res, d);
+        if (req == 43 && res == RESULT_OK && cropView != null && shot != null) { try { Bitmap bm = BitmapFactory.decodeFile(shot); if (bm != null) { cropView.setBitmap(bm); cropView.reset(); } } catch (Throwable ignored) { } }
     }
 }

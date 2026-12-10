@@ -205,6 +205,10 @@ public class MainActivity extends Activity {
         if (i != null && i.getStringExtra("askFiles") != null) { String nm = i.getStringExtra("askFiles"); i.removeExtra("askFiles"); FileFind.ask(this, nm); }
         /* used by the build check: the same steps as tapping "📄 <name> → MY TOOL" on the screen button */
         if (i != null && i.getStringExtra("demoFind") != null) { String tx = i.getStringExtra("demoFind"); i.removeExtra("demoFind"); java.util.ArrayList<String> ns = FileFind.namesIn(tx); android.util.Log.i("MTStudy", "names in '" + tx + "' → " + ns); if (!ns.isEmpty()) FileFind.take(this, ns.get(0)); }
+        if (i != null && i.getBooleanExtra("demoEdit", false)) { i.removeExtra("demoEdit"); try {
+            android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(1080, 1600, android.graphics.Bitmap.Config.ARGB_8888); new android.graphics.Canvas(bm).drawColor(0xFFDDE6EE);
+            java.io.File f = new java.io.File(Basket.dir(this), "edit-demo.png"); try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }
+            startActivity(new Intent(this, EditorActivity.class).putExtra("in", f.getAbsolutePath()).putExtra("out", f.getAbsolutePath()).putExtra("demo", true)); } catch (Exception ignored) { } }
         if (i != null && i.getBooleanExtra("demoPill", false)) { i.removeExtra("demoPill"); if (MtAccess.inst != null) MtAccess.inst.showPill(); }
         if (i != null && i.getBooleanExtra("demoText", false)) { i.removeExtra("demoText"); startActivity(new Intent(this, PanelActivity.class).putExtra("text", "Tracking 1Z999AA10123456784")); }
     }
