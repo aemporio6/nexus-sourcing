@@ -39,9 +39,10 @@ public class MtAccess extends AccessibilityService {
     @Override public void onDestroy() { inst = null; hidePill(); hideTab(); super.onDestroy(); }
     @Override public void onInterrupt() { }
     /** file names on the screen right now (the pressed / selected item first) */
-    java.util.ArrayList<String> names = new java.util.ArrayList<>();
+    java.util.ArrayList<String> names = new java.util.ArrayList<>(), hintWords = new java.util.ArrayList<>(); boolean fileLike;
     void look(AccessibilityEvent e) {
-        names = new java.util.ArrayList<>();
+        names = new java.util.ArrayList<>(); hintWords = new java.util.ArrayList<>(); fileLike = false;
+        try { AccessibilityNodeInfo src = e == null ? null : e.getSource(); fileLike = FileFind.looksLikeFile(src); if (fileLike) hintWords = FileFind.hints(src); } catch (Exception ignored) { }
         try { names.addAll(FileFind.namesIn(sel)); } catch (Exception ignored) { }
         try { AccessibilityNodeInfo src = e == null ? null : e.getSource(); for (String n : FileFind.namesOnScreen(src, getRootInActiveWindow())) if (!names.contains(n) && names.size() < 2) names.add(n); } catch (Exception ignored) { }
     }
@@ -108,7 +109,7 @@ public class MtAccess extends AccessibilityService {
             {
                 LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
                 GradientDrawable bg = new GradientDrawable(); bg.setColor(0xF01F4E79); float r = dp(16); bg.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r}); box.setBackground(bg);
-                TextView a = part("→ MY TOOL", true); a.setContentDescription("Send what is selected or copied to MY TOOL");
+                TextView a = part("📝 Text I copied → MY TOOL", false); a.setContentDescription("Send what is selected or copied to MY TOOL");
                 a.setOnClickListener(v -> { String s = sel; hidePill(); openPanel(s, null); });
                 View line = new View(this); line.setBackgroundColor(0x55FFFFFF);
                 TextView b = part("This screen", false); b.setContentDescription("Send a picture of this screen to MY TOOL");
@@ -119,7 +120,15 @@ public class MtAccess extends AccessibilityService {
                     fn.setOnClickListener(v -> { hidePill(); FileFind.take(this, nm); });
                     box.addView(fn); View ln = new View(this); ln.setBackgroundColor(0x55FFFFFF); box.addView(ln, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
                 }
-                TextView fl = part(names.isEmpty() ? "📄 A file" : "📄 Another file", false); fl.setContentDescription("Choose a file (PDF, Word, Excel, picture) for MY TOOL");
+                if (names.isEmpty() && fileLike) {
+                    TextView tf = part("📄 This file → MY TOOL", true); tf.setContentDescription("Pick up the pressed file and read it");
+                    final java.util.ArrayList<String> hw = hintWords; tf.setOnClickListener(v -> { hidePill(); FileFind.take(this, "", hw); });
+                    box.addView(tf); View lt = new View(this); lt.setBackgroundColor(0x55FFFFFF); box.addView(lt, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
+                }
+                TextView rf = part("🕘 Newest files → MY TOOL", false); rf.setContentDescription("Choose from the newest files of WhatsApp and Downloads");
+                rf.setOnClickListener(v -> { hidePill(); FileFind.take(this, "", null); });
+                box.addView(rf); View lr = new View(this); lr.setBackgroundColor(0x55FFFFFF); box.addView(lr, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
+                TextView fl = part("📂 Choose from all files", false); fl.setContentDescription("Choose a file (PDF, Word, Excel, picture) for MY TOOL");
                 fl.setOnClickListener(v -> { hidePill(); try { startActivity(new Intent(this, StudyActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } });
                 View line2 = new View(this); line2.setBackgroundColor(0x55FFFFFF);
                 if (EdgeService.btnOn(this, "file")) { box.addView(fl); box.addView(line2, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)); }

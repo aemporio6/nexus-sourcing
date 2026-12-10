@@ -70,6 +70,7 @@ public class StudyActivity extends Activity {
         ArrayList<Uri> in = new ArrayList<>(); Intent i = getIntent();
         ArrayList<Uri> l = i.getParcelableArrayListExtra("uris"); if (l != null) in.addAll(l);
         if (in.isEmpty() && i.getBooleanExtra("pick", true)) pick(); else for (Uri u : in) add(u);
+        if (i.getBooleanExtra("recent", false)) showRecent(i.getStringExtra("why"));
     }
 
     private void pick() {
@@ -101,6 +102,21 @@ public class StudyActivity extends Activity {
         new Thread(() -> { Reader.Study s = Reader.study(this, it.file, it.name, it.mime);
             android.util.Log.i("MTStudy", it.name + " | " + s.type + " | kind " + s.kind + " " + s.kindScore + "% | text " + s.text.length() + " chars | pages " + s.pages + " | best " + (s.matches.isEmpty() ? "-" : s.matches.get(0).order + " " + s.matches.get(0).score + " " + s.matches.get(0).why) + (s.err.isEmpty() ? "" : " | err " + s.err));
             runOnUiThread(() -> { it.st = s; it.busy = false; redraw(it); updateJoin(); }); }).start();
+    }
+    /** the newest files of WhatsApp / Downloads / Documents — tap the right one (no system file list) */
+    private void showRecent(String why) {
+        new Thread(() -> { final ArrayList<File> fs = FileFind.recent(25); runOnUiThread(() -> {
+            if (fs.isEmpty()) { toast("No files found in WhatsApp / Downloads. In WhatsApp tap the file once so it is saved, then try again."); if (items.isEmpty()) finish(); return; }
+            String[] labels = new String[fs.size()]; boolean[] on = new boolean[fs.size()];
+            java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault());
+            for (int k = 0; k < fs.size(); k++) { File f = fs.get(k); String where = f.getAbsolutePath().contains("WhatsApp") ? "WhatsApp" : f.getAbsolutePath().contains("Download") ? "Downloads" : f.getParentFile() != null ? f.getParentFile().getName() : "";
+                labels[k] = f.getName() + "\n   " + where + " · " + df.format(new java.util.Date(f.lastModified())) + " · " + Math.max(1, f.length() / 1024) + " KB"; }
+            on[0] = true;
+            new android.app.AlertDialog.Builder(this).setTitle((why == null || why.isEmpty() ? "" : "“" + why + "” not found by name — ") + "newest files: tick the right one(s)")
+                .setMultiChoiceItems(labels, on, (d, w, c) -> on[w] = c)
+                .setPositiveButton("Read these", (d, w) -> { int n = 0; for (int k = 0; k < fs.size(); k++) if (on[k]) { add(Uri.fromFile(fs.get(k))); n++; } if (n == 0 && items.isEmpty()) finish(); })
+                .setNegativeButton("Cancel", (d, w) -> { if (items.isEmpty()) finish(); }).setCancelable(false).show();
+        }); }).start();
     }
     private void updateJoin() { int pics = 0; for (Item i : items) if (i.st != null && ("image".equals(i.st.typeKey) || "shot".equals(i.st.typeKey))) pics++; joinBtn.setVisibility(pics >= 2 ? View.VISIBLE : View.GONE); }
 

@@ -204,7 +204,7 @@ public class MainActivity extends Activity {
             startActivity(new Intent(this, StudyActivity.class).putParcelableArrayListExtra("uris", us).putExtra("pick", false)); } catch (Exception ignored) { } }
         if (i != null && i.getStringExtra("askFiles") != null) { String nm = i.getStringExtra("askFiles"); i.removeExtra("askFiles"); FileFind.ask(this, nm); }
         /* used by the build check: the same steps as tapping "📄 <name> → MY TOOL" on the screen button */
-        if (i != null && i.getStringExtra("demoFind") != null) { String tx = i.getStringExtra("demoFind"); i.removeExtra("demoFind"); java.util.ArrayList<String> ns = FileFind.namesIn(tx); android.util.Log.i("MTStudy", "names in '" + tx + "' → " + ns); if (!ns.isEmpty()) FileFind.take(this, ns.get(0)); }
+        if (i != null && i.getStringExtra("demoFind") != null) { String tx = i.getStringExtra("demoFind"); i.removeExtra("demoFind"); java.util.ArrayList<String> ns = FileFind.namesIn(tx); android.util.Log.i("MTStudy", "names in '" + tx + "' → " + ns); if (!ns.isEmpty()) FileFind.take(this, ns.get(0)); else { java.util.ArrayList<String> hs = FileFind.hintsText(tx.replace(" | ", "\n")); android.util.Log.i("MTStudy", "hints from text " + hs); FileFind.take(this, "", hs); } }
         if (i != null && i.getBooleanExtra("demoEdit", false)) { i.removeExtra("demoEdit"); try {
             android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(1080, 1600, android.graphics.Bitmap.Config.ARGB_8888); new android.graphics.Canvas(bm).drawColor(0xFFDDE6EE);
             java.io.File f = new java.io.File(Basket.dir(this), "edit-demo.png"); try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }

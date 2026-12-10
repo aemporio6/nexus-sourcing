@@ -150,6 +150,16 @@ jobs:
             adb shell "am start -n com.vartleaves.mytool.basket/.MainActivity --es demoFind 'Invoice WAP-953.pdf - 1 page - PDF'"
             sleep 15
             adb shell uiautomator dump /sdcard/f.xml && adb shell cat /sdcard/f.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -16
+            echo "=== WhatsApp-style bubble with no .pdf in the title ==="
+            adb shell am force-stop com.vartleaves.mytool.basket
+            adb shell "am start -n com.vartleaves.mytool.basket/.MainActivity --es demoFind 'Invoice WAP 953 | 2 pages | 120 kB | PDF | 9:41 pm'"
+            sleep 12
+            adb shell uiautomator dump /sdcard/g.xml && adb shell cat /sdcard/g.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -10
+            echo "=== nothing matches → newest files list ==="
+            adb shell am force-stop com.vartleaves.mytool.basket
+            adb shell "am start -n com.vartleaves.mytool.basket/.MainActivity --es demoFind 'Quotation from Ningbo | PDF | 3 pages'"
+            sleep 8
+            adb shell uiautomator dump /sdcard/h.xml && adb shell cat /sdcard/h.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -12
             echo "=== EDITOR: every kind of mark, stickers, stamp, undo/redo, rotate, mirror, resize, then a finger stroke and Done ==="
             adb shell am force-stop com.vartleaves.mytool.basket
             adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --ez demoEdit true
