@@ -75,7 +75,7 @@ final class Reader {
             s.typeKey = typeOf(f, name, mime); s.type = label(s.typeKey);
             switch (s.typeKey) {
                 case "pdf": s.text = pdfText(c, f, s); if (s.text.trim().length() < 30) { Bitmap b = pdfPage(f, 0, 1600); if (b != null) s.text = (s.text + "\n" + ocr(b)).trim(); } break;
-                case "image": case "shot": { Bitmap b = decode(f, 2200); if (b != null) s.text = ocr(b); break; }
+                case "image": case "shot": { Bitmap b = decode(f, 2200); if (b != null) { s.text = ocr(b); if (s.text.isEmpty() && !lastOcrErr.isEmpty()) s.err = lastOcrErr; } break; }
                 case "xlsx": s.text = xlsxText(f); break;
                 case "docx": s.text = zipText(f, "word/document.xml", "w:t"); break;
                 case "csv": case "text": s.text = readText(f, 400000); break;
@@ -107,11 +107,19 @@ final class Reader {
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true; BitmapFactory.decodeFile(f.getAbsolutePath(), o);
         int s = 1; while (Math.max(o.outWidth, o.outHeight) / s > maxPx) s *= 2; o = new BitmapFactory.Options(); o.inSampleSize = s; return BitmapFactory.decodeFile(f.getAbsolutePath(), o);
     }
-    /** Text in a picture — on the phone (Google ML Kit, works offline): Latin letters and Chinese. */
+    /** Text in a picture — on the phone (Google ML Kit through Google Play services): Latin letters and Chinese.
+     *  The first time, the phone may still be fetching the reading part: wait and try again (about a minute at most). */
+    static String lastOcrErr = "";
     static String ocr(Bitmap b) {
-        StringBuilder out = new StringBuilder();
-        try { Text t = Tasks.await(TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(InputImage.fromBitmap(b, 0))); out.append(t.getText()); } catch (Exception ignored) { }
-        try { Text t = Tasks.await(TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build()).process(InputImage.fromBitmap(b, 0))); String z = t.getText(); if (z != null && z.length() > out.length() / 2) out.append("\n").append(z); } catch (Exception ignored) { }
+        StringBuilder out = new StringBuilder(); lastOcrErr = "";
+        for (int round = 0; round < 7; round++) {
+            try { Text t = Tasks.await(TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(InputImage.fromBitmap(b, 0)), 40, java.util.concurrent.TimeUnit.SECONDS); out.append(t.getText()); lastOcrErr = ""; break; }
+            catch (Exception e) { lastOcrErr = String.valueOf(e.getMessage()); android.util.Log.w("MTStudy", "picture reading, try " + (round + 1) + ": " + lastOcrErr);
+                if (!lastOcrErr.toLowerCase(Locale.ROOT).contains("download")) break; try { Thread.sleep(8000); } catch (InterruptedException ie) { break; } }
+        }
+        try { Text t = Tasks.await(TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build()).process(InputImage.fromBitmap(b, 0)), 40, java.util.concurrent.TimeUnit.SECONDS); String z = t.getText(); if (z != null && z.length() > out.length() / 2) out.append("\n").append(z); }
+        catch (Exception e) { android.util.Log.w("MTStudy", "Chinese picture reading: " + e.getMessage()); }
+        if (out.length() == 0 && !lastOcrErr.isEmpty()) lastOcrErr = lastOcrErr.toLowerCase(Locale.ROOT).contains("download") ? "the phone is still getting its picture reader from Google Play services — try again in a minute" : "picture reading did not work: " + lastOcrErr;
         return out.toString();
     }
     private static String readText(File f, int max) throws Exception {
@@ -167,7 +175,7 @@ final class Reader {
         ArrayList<Double> nums = new ArrayList<>(); Matcher n = NUM.matcher(s.text); while (n.find() && nums.size() < 300) { try { nums.add(Double.parseDouble(n.group(1).replace(",", ""))); } catch (Exception ignored) { } }
         for (int i = 0; i < orders.length(); i++) {
             JSONObject o = orders.optJSONObject(i); if (o == null) continue; Match x = new Match(); x.order = o.optString("t");
-            String pi = o.optString("pi").toUpperCase(Locale.ROOT); if (!pi.isEmpty() && pis.contains(pi)) { x.score += 70; x.why.add("PI / invoice number " + pi + " is written in it"); }
+            String pi = o.optString("pi").toUpperCase(Locale.ROOT); if (pi.length() >= 5 && (pis.contains(pi) || up.contains(pi))) { x.score += 70; x.why.add("PI / invoice number " + pi + " is written in it"); }
             String fo = o.optString("folder"); if (!fo.isEmpty() && Pattern.compile("(?i)(folder|#|no\\.?)\\s*" + Pattern.quote(fo) + "\\b").matcher(s.text).find()) { x.score += 25; x.why.add("folder no. " + fo); }
             double tot = o.optDouble("total", 0), left = o.optDouble("leftN", 0);
             for (double v : nums) { if (tot > 0 && Math.abs(v - tot) < 0.6) { x.score += 30; x.why.add("total " + o.optString("cur") + " " + v + " matches the order"); break; } }

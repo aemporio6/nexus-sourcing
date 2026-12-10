@@ -119,7 +119,7 @@ jobs:
             adb push study-demo/a-invoice.pdf /sdcard/Android/data/com.vartleaves.mytool.basket/files/demo/ ; adb push study-demo/b-receipt.png /sdcard/Android/data/com.vartleaves.mytool.basket/files/demo/ ; adb push study-demo/c-packing.csv /sdcard/Android/data/com.vartleaves.mytool.basket/files/demo/
             adb shell ls -l /sdcard/Android/data/com.vartleaves.mytool.basket/files/demo
             adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --ez demoStudy true
-            sleep 25
+            sleep 75
             adb shell uiautomator dump /sdcard/s1.xml && adb shell cat /sdcard/s1.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -60
             adb shell input swipe 500 1600 500 400 600 && sleep 2
             adb shell uiautomator dump /sdcard/s2.xml && adb shell cat /sdcard/s2.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -60
