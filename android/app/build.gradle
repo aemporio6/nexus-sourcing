@@ -24,8 +24,8 @@ android {
 dependencies {
     implementation 'androidx.core:core:1.13.1'
     implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
-    // reading words on pictures: the small version that uses Google Play services on the phone (keeps the app small)
-    implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
+    // reading words on pictures: English letters inside the app (works at once, offline); Chinese through Google Play services (keeps the app small)
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
     implementation 'com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.1'
     // the libraries above bring two copies of Kotlin's helpers; keep one
     implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')

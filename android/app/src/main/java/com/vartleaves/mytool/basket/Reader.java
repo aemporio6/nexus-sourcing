@@ -117,7 +117,7 @@ final class Reader {
             catch (Exception e) { lastOcrErr = String.valueOf(e.getMessage()); android.util.Log.w("MTStudy", "picture reading, try " + (round + 1) + ": " + lastOcrErr);
                 if (!lastOcrErr.toLowerCase(Locale.ROOT).contains("download")) break; try { Thread.sleep(8000); } catch (InterruptedException ie) { break; } }
         }
-        try { Text t = Tasks.await(TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build()).process(InputImage.fromBitmap(b, 0)), 40, java.util.concurrent.TimeUnit.SECONDS); String z = t.getText(); if (z != null && z.length() > out.length() / 2) out.append("\n").append(z); }
+        try { Text t = Tasks.await(TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build()).process(InputImage.fromBitmap(b, 0)), 20, java.util.concurrent.TimeUnit.SECONDS); String z = t.getText(); if (z != null && z.length() > out.length() / 2) out.append("\n").append(z); }
         catch (Exception e) { android.util.Log.w("MTStudy", "Chinese picture reading: " + e.getMessage()); }
         if (out.length() == 0 && !lastOcrErr.isEmpty()) lastOcrErr = lastOcrErr.toLowerCase(Locale.ROOT).contains("download") ? "the phone is still getting its picture reader from Google Play services — try again in a minute" : "picture reading did not work: " + lastOcrErr;
         return out.toString();
