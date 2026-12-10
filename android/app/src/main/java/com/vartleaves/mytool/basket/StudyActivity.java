@@ -97,7 +97,9 @@ public class StudyActivity extends Activity {
     }
     private void study(Item it) {
         it.busy = true; redraw(it);
-        new Thread(() -> { Reader.Study s = Reader.study(this, it.file, it.name, it.mime); runOnUiThread(() -> { it.st = s; it.busy = false; redraw(it); updateJoin(); }); }).start();
+        new Thread(() -> { Reader.Study s = Reader.study(this, it.file, it.name, it.mime);
+            android.util.Log.i("MTStudy", it.name + " | " + s.type + " | kind " + s.kind + " " + s.kindScore + "% | text " + s.text.length() + " chars | pages " + s.pages + " | best " + (s.matches.isEmpty() ? "-" : s.matches.get(0).order + " " + s.matches.get(0).score + " " + s.matches.get(0).why) + (s.err.isEmpty() ? "" : " | err " + s.err));
+            runOnUiThread(() -> { it.st = s; it.busy = false; redraw(it); updateJoin(); }); }).start();
     }
     private void updateJoin() { int pics = 0; for (Item i : items) if (i.st != null && ("image".equals(i.st.typeKey) || "shot".equals(i.st.typeKey))) pics++; joinBtn.setVisibility(pics >= 2 ? View.VISIBLE : View.GONE); }
 
