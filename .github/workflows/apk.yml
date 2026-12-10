@@ -97,6 +97,18 @@ jobs:
             adb shell screencap -p /sdcard/s1.png && adb shell input keyevent KEYCODE_HOME && sleep 2 && adb shell dumpsys window windows | grep -c "com.vartleaves.mytool.basket" || true
             adb shell settings put secure enabled_accessibility_services com.vartleaves.mytool.basket/com.vartleaves.mytool.basket.MtAccess
             adb shell settings put secure accessibility_enabled 1
+            sleep 5
+            adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --ez demoPill true
+            sleep 2
+            adb logcat -d -s MTStudy:V | grep -i "screen button" | tail -5
+            echo "=== update over itself (like the owner's USB update): is the screen button still on? ==="
+            adb install -r MYTOOL-Basket-${{ github.run_number }}.apk
+            sleep 6
+            adb shell settings get secure enabled_accessibility_services
+            adb shell dumpsys accessibility | grep -i -c "mytool" || true
+            adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --ez demoPill true
+            sleep 2
+            adb logcat -d -s MTStudy:V | grep -i "screen button" | tail -5
             sleep 4
             adb shell dumpsys accessibility | grep -i -A3 "mytool" | head -20
             adb shell am start -n com.vartleaves.mytool.basket/.MainActivity

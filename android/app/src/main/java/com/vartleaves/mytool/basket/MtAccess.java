@@ -34,7 +34,7 @@ public class MtAccess extends AccessibilityService {
     private String sel = "";
     private final Runnable hide = this::hidePill;
 
-    @Override protected void onServiceConnected() { inst = this; wm = (WindowManager) getSystemService(WINDOW_SERVICE); EdgeService.stop(this); syncTab(); }
+    @Override protected void onServiceConnected() { android.util.Log.i("MTStudy", "screen button service connected"); inst = this; wm = (WindowManager) getSystemService(WINDOW_SERVICE); EdgeService.stop(this); syncTab(); }
     @Override public boolean onUnbind(Intent i) { inst = null; hidePill(); hideTab(); return super.onUnbind(i); }
     @Override public void onDestroy() { inst = null; hidePill(); hideTab(); super.onDestroy(); }
     @Override public void onInterrupt() { }
@@ -137,8 +137,9 @@ public class MtAccess extends AccessibilityService {
                         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
                 lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
                 wm.addView(box, lp); pill = box;
+                android.util.Log.i("MTStudy", "screen button shown: " + box.getChildCount() / 2 + " choices, names " + names + ", file-like " + fileLike);
             }
-        } catch (Exception ignored) { pill = null; }
+        } catch (Exception ex) { pill = null; android.util.Log.w("MTStudy", "screen button failed", ex); }
         h.postDelayed(hide, 6000);
     }
 
