@@ -147,7 +147,7 @@ jobs:
             adb push study-demo/a-invoice.pdf "/sdcard/Download/Invoice WAP-953.pdf"
             adb shell appops set com.vartleaves.mytool.basket MANAGE_EXTERNAL_STORAGE allow
             adb shell am force-stop com.vartleaves.mytool.basket
-            adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --es demoFind "Invoice WAP-953.pdf • 1 page • PDF"
+            adb shell "am start -n com.vartleaves.mytool.basket/.MainActivity --es demoFind 'Invoice WAP-953.pdf - 1 page - PDF'"
             sleep 15
             adb shell uiautomator dump /sdcard/f.xml && adb shell cat /sdcard/f.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -16
             adb logcat -d -s MTStudy:V | tail -30
