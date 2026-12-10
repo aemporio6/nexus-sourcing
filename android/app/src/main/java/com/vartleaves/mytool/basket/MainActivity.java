@@ -96,6 +96,8 @@ public class MainActivity extends Activity {
 
         sendBtn = new Button(this); sendBtn.setText("Send to MY TOOL"); sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17); sendBtn.setMinHeight(dp(56));
         sendBtn.setOnClickListener(v -> doSend()); root.addView(sendBtn, lp(18));
+        Button fileBtn = new Button(this); fileBtn.setText("📄 A file → MY TOOL (PDF, Word, Excel, picture…)"); fileBtn.setAllCaps(false); fileBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        fileBtn.setOnClickListener(v -> startActivity(new Intent(this, StudyActivity.class))); root.addView(fileBtn, lp(6));
 
         LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
         Button paste = new Button(this); paste.setText("Add what I copied"); paste.setOnClickListener(v -> addCopied());
@@ -126,6 +128,28 @@ public class MainActivity extends Activity {
         rg.setOnCheckedChangeListener((g, id) -> Basket.setQuiet(this, id == quiet.getId()));
         root.addView(rg, lp(2));
 
+        root.addView(text("The edge tab — your way", 13, true, MUTED), lp(22));
+        {
+            final android.content.SharedPreferences P = Basket.prefs(this);
+            android.widget.Spinner size = new android.widget.Spinner(this); size.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"Size: small", "Size: normal", "Size: big"})); size.setSelection(EdgeService.sizeOf(this));
+            size.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() { public void onItemSelected(android.widget.AdapterView<?> a, View v, int pos, long id) { if (pos != EdgeService.sizeOf(MainActivity.this)) { P.edit().putInt("edgeSize", pos).apply(); EdgeService.refresh(MainActivity.this); } } public void onNothingSelected(android.widget.AdapterView<?> a) { } });
+            root.addView(size, lp(2));
+            android.widget.Spinner side = new android.widget.Spinner(this); side.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"Side: right edge", "Side: left edge"})); side.setSelection(EdgeService.leftSide(this) ? 1 : 0);
+            side.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() { public void onItemSelected(android.widget.AdapterView<?> a, View v, int pos, long id) { if ((pos == 1) != EdgeService.leftSide(MainActivity.this)) { P.edit().putBoolean("edgeLeft", pos == 1).apply(); EdgeService.refresh(MainActivity.this); } } public void onNothingSelected(android.widget.AdapterView<?> a) { } });
+            root.addView(side, lp(2));
+            root.addView(text("How strong the tab is (40–100 %)", 14, false, MUTED), lp(6));
+            android.widget.SeekBar al = new android.widget.SeekBar(this); al.setMax(60); al.setProgress(EdgeService.alphaOf(this) - 40);
+            al.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(android.widget.SeekBar b, int v, boolean u) { } public void onStartTrackingTouch(android.widget.SeekBar b) { } public void onStopTrackingTouch(android.widget.SeekBar b) { P.edit().putInt("edgeAlpha", 40 + b.getProgress()).apply(); EdgeService.refresh(MainActivity.this); } });
+            root.addView(al, lp(2));
+            android.widget.Spinner secs = new android.widget.Spinner(this); final int[] S = {4, 7, 10, 15}; secs.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"Menu stays out 4 s", "Menu stays out 7 s", "Menu stays out 10 s", "Menu stays out 15 s"}));
+            int cur = EdgeService.secsOf(this); for (int k = 0; k < S.length; k++) if (S[k] == cur) secs.setSelection(k);
+            secs.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() { public void onItemSelected(android.widget.AdapterView<?> a, View v, int pos, long id) { P.edit().putInt("edgeSecs", S[pos]).apply(); } public void onNothingSelected(android.widget.AdapterView<?> a) { } });
+            root.addView(secs, lp(2));
+            String[][] B = {{"file", "Show “📄 A file → MY TOOL”"}, {"copied", "Show “What I copied → MY TOOL”"}, {"shot", "Show “Last screenshot → MY TOOL”"}};
+            for (String[] b : B) { android.widget.CheckBox cb = new android.widget.CheckBox(this); cb.setText(b[1]); cb.setTextColor(INK); cb.setChecked(EdgeService.btnOn(this, b[0])); final String k = b[0]; cb.setOnCheckedChangeListener((x, on) -> P.edit().putBoolean("edgeBtn_" + k, on).apply()); root.addView(cb, lp(2)); }
+            android.widget.CheckBox auto = new android.widget.CheckBox(this); auto.setText("When I take a screenshot, show the menu by itself"); auto.setTextColor(INK); auto.setChecked(EdgeService.autoShot(this)); auto.setOnCheckedChangeListener((x, on) -> P.edit().putBoolean("edgeAutoShot", on).apply()); root.addView(auto, lp(2));
+            android.widget.CheckBox study = new android.widget.CheckBox(this); study.setText("Files I share to MY TOOL Basket: read them first (what it is, which order)"); study.setTextColor(INK); study.setChecked(P.getBoolean("studyShared", true)); study.setOnCheckedChangeListener((x, on) -> P.edit().putBoolean("studyShared", on).apply()); root.addView(study, lp(2));
+        }
         root.addView(text("Your own AI (optional)", 13, true, MUTED), lp(22));
         root.addView(text("Without it the helper guesses by plain rules. With your own Google Gemini key it guesses better what a text is and which order it is for. The key stays only in this app on this phone. What goes to Google: the text in the panel and the short names of your open orders — never pictures. On Google's FREE plan that content may be used by Google to improve its products; on a paid plan it is not.", 14, false, MUTED), lp(4));
         final EditText aiKey = new EditText(this); aiKey.setHint("Gemini API key (empty = off)"); aiKey.setSingleLine(true); aiKey.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); aiKey.setText(Ai.key(this));

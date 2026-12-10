@@ -26,6 +26,8 @@ public class ShareActivity extends Activity {
                 ArrayList<Uri> uris = new ArrayList<>();
                 if (Intent.ACTION_SEND_MULTIPLE.equals(action)) { ArrayList<Uri> l = in.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (l != null) uris.addAll(l); }
                 else { Uri u = in.getParcelableExtra(Intent.EXTRA_STREAM); if (u != null) uris.add(u); }
+                /* files: read them first (what it is, which order) — the owner's choice, on by default */
+                if (!uris.isEmpty() && Basket.prefs(this).getBoolean("studyShared", true)) { Intent st = new Intent(this, StudyActivity.class).putParcelableArrayListExtra("uris", uris).putExtra("pick", false).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); startActivity(st); finish(); return; }
                 for (Uri u : uris) { if (u == null) continue; String why = Basket.addFile(this, u, from); if (why == null) kept++; else problems.append(problems.length() > 0 ? "\n" : "").append(why); }
                 CharSequence t = in.getCharSequenceExtra(Intent.EXTRA_TEXT);
                 CharSequence s = in.getCharSequenceExtra(Intent.EXTRA_SUBJECT);

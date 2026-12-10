@@ -77,18 +77,25 @@ public class EdgeService extends Service {
         super.onDestroy();
     }
 
+    /* the person's own settings for the tab (11 Dec 2026): size, side, how strong, how long it stays out, which buttons */
+    static int sizeOf(Context c) { return Basket.prefs(c).getInt("edgeSize", 1); }          /* 0 small · 1 normal · 2 big */
+    static boolean leftSide(Context c) { return Basket.prefs(c).getBoolean("edgeLeft", false); }
+    static int alphaOf(Context c) { return Basket.prefs(c).getInt("edgeAlpha", 85); }       /* 40–100 % */
+    static int secsOf(Context c) { return Basket.prefs(c).getInt("edgeSecs", 7); }
+    static boolean btnOn(Context c, String k) { return Basket.prefs(c).getBoolean("edgeBtn_" + k, true); }
+    static boolean autoShot(Context c) { return Basket.prefs(c).getBoolean("edgeAutoShot", true); }
     private int dp(int v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
     private WindowManager.LayoutParams lp(int w, int hgt) {
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(w, hgt, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
-        p.gravity = Gravity.END | Gravity.TOP; p.y = Basket.prefs(this).getInt("edgeY", getResources().getDisplayMetrics().heightPixels / 2 - dp(36)); return p;
+        p.gravity = (leftSide(this) ? Gravity.START : Gravity.END) | Gravity.TOP; p.y = Basket.prefs(this).getInt("edgeY", getResources().getDisplayMetrics().heightPixels / 2 - dp(36)); return p;
     }
 
     private void showTab() {
         if (tab != null || wm == null || !Settings.canDrawOverlays(this)) return;
         try {
-            final View v = new View(this); GradientDrawable bg = new GradientDrawable(); bg.setColor(0xD91F4E79); float r = dp(9); bg.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r}); v.setBackground(bg);
+            final View v = new View(this); GradientDrawable bg = new GradientDrawable(); bg.setColor(((alphaOf(this) * 255 / 100) << 24) | 0x1F4E79); float r = dp(9); bg.setCornerRadii(leftSide(this) ? new float[]{0, 0, r, r, r, r, 0, 0} : new float[]{r, r, 0, 0, 0, 0, r, r}); v.setBackground(bg);
             v.setContentDescription("MY TOOL tab");
-            final WindowManager.LayoutParams p = lp(dp(16), dp(76));
+            final int sz = sizeOf(this); final WindowManager.LayoutParams p = lp(dp(sz == 0 ? 11 : sz == 2 ? 22 : 16), dp(sz == 0 ? 54 : sz == 2 ? 104 : 76));
             v.setOnTouchListener(new View.OnTouchListener() {
                 float y0; int py0; boolean moved;
                 @Override public boolean onTouch(View x, MotionEvent e) {
@@ -118,16 +125,23 @@ public class EdgeService extends Service {
             if (freshShot != null) {
                 final Uri u = freshShot; TextView s = part("This screenshot → MY TOOL"); s.setOnClickListener(v -> { hidePill(); openShot(u); }); box.addView(s);
             } else {
-                TextView a = part("What I copied → MY TOOL"); a.setOnClickListener(v -> { hidePill(); openPanel(null); }); box.addView(a);
-                View line = new View(this); line.setBackgroundColor(0x55FFFFFF); box.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
-                TextView b = part("Last screenshot → MY TOOL"); b.setOnClickListener(v -> { hidePill(); Uri u = latestShot(600); if (u == null) Toast.makeText(this, canSeePictures() ? "No screenshot in the last 10 minutes — take one first" : "Allow MY TOOL Basket to see pictures (open the app)", Toast.LENGTH_LONG).show(); else openShot(u); }); box.addView(b);
+                if (btnOn(this, "file")) { TextView fl = part("📄 A file → MY TOOL"); fl.setOnClickListener(v -> { hidePill(); openStudy(); }); box.addView(fl); View l0 = new View(this); l0.setBackgroundColor(0x55FFFFFF); box.addView(l0, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)); }
+                if (btnOn(this, "copied")) { TextView a = part("What I copied → MY TOOL"); a.setOnClickListener(v -> { hidePill(); openPanel(null); }); box.addView(a);
+                View line = new View(this); line.setBackgroundColor(0x55FFFFFF); box.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)); }
+                if (btnOn(this, "shot")) { TextView b = part("Last screenshot → MY TOOL"); b.setOnClickListener(v -> { hidePill(); Uri u = latestShot(600); if (u == null) Toast.makeText(this, canSeePictures() ? "No screenshot in the last 10 minutes — take one first" : "Allow MY TOOL Basket to see pictures (open the app)", Toast.LENGTH_LONG).show(); else openShot(u); }); box.addView(b); }
                 View line2 = new View(this); line2.setBackgroundColor(0x55FFFFFF); box.addView(line2, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
                 TextView c = part("✕"); c.setContentDescription("Close"); c.setOnClickListener(v -> hidePill()); box.addView(c);
             }
             wm.addView(box, lp(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)); pill = box;
         } catch (Exception ignored) { pill = null; }
-        h.postDelayed(hide, 7000);
+        h.postDelayed(hide, secsOf(this) * 1000L);
     }
+    private void openStudy() {
+        try { startActivity(new Intent(this, StudyActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Exception e) { Toast.makeText(this, "MY TOOL Basket could not open the file chooser", Toast.LENGTH_SHORT).show(); }
+    }
+    /** settings changed in the app: draw the tab again */
+    static void refresh(Context c) { if (inst != null) { inst.hideTab(); inst.showTab(); } }
     private void hidePillOnly() { try { if (pill != null) wm.removeView(pill); } catch (Exception ignored) { } pill = null; }
     private void hidePill() { h.removeCallbacks(hide); hidePillOnly(); if (inst != null) showTab(); }
 
@@ -173,6 +187,6 @@ public class EdgeService extends Service {
         } catch (Exception ignored) { }
     }
     private final Runnable check = () -> {
-        try { Uri u = latestShot(12); if (u != null && lastSeenId != lastShotId) { lastShotId = lastSeenId; freshShot = u; showPill(); } } catch (Exception ignored) { }
+        try { if (!autoShot(this)) return; Uri u = latestShot(12); if (u != null && lastSeenId != lastShotId) { lastShotId = lastSeenId; freshShot = u; showPill(); } } catch (Exception ignored) { }
     };
 }

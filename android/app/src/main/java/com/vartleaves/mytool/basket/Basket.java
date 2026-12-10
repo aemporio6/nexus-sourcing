@@ -88,6 +88,11 @@ final class Basket {
         try { JSONArray a = items(c); JSONObject o = new JSONObject(); o.put("kind", "file"); o.put("path", f.getAbsolutePath()); o.put("name", name); o.put("mime", "image/png"); o.put("size", f.length()); o.put("at", System.currentTimeMillis()); o.put("from", "screen"); o.put("for", forWhat == null ? "" : forWhat.trim()); o.put("what", kind == null ? "" : kind); a.put(o); save(c, a); } catch (Exception ignored) { }
     }
 
+    /** A file the app prepared (read / cut / converted on the phone), already inside the basket folder, with its type, order and kind. */
+    static void addFileOf(Context c, File f, String name, String mime, String forWhat, String kind) {
+        try { JSONArray a = items(c); JSONObject o = new JSONObject(); o.put("kind", "file"); o.put("path", f.getAbsolutePath()); o.put("name", name); o.put("mime", mime == null ? "application/octet-stream" : mime); o.put("size", f.length()); o.put("at", System.currentTimeMillis()); o.put("from", "file"); o.put("for", forWhat == null ? "" : forWhat.trim()); o.put("what", kind == null ? "" : kind); a.put(o); save(c, a); } catch (Exception ignored) { }
+    }
+
     static void addText(Context c, String text, String from, String forWhat, String kind) {
         if (text == null || text.trim().isEmpty()) return;
         try {

@@ -24,6 +24,7 @@
         <service android:name=".BasketTile" android:exported="true" android:label="@string/tile_label" android:icon="@drawable/ic_stat" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
+        <activity android:name=".StudyActivity" android:exported="false" android:label="A file → MY TOOL" android:theme="@android:style/Theme.DeviceDefault.Light" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".PanelActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".SyncActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="true">
             <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="mytoolbasket" android:host="orders" /><data android:scheme="mytoolbasket" android:host="link" /></intent-filter>
