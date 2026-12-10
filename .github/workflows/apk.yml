@@ -156,7 +156,7 @@ jobs:
             sleep 6
             adb shell uiautomator dump /sdcard/e.xml && adb shell cat /sdcard/e.xml | tr '>' '>\n' | grep -o 'text="[^"]\{1,60\}"' | head -60
             python3 .github/scripts/tap.py "pen"
-            adb shell input swipe 300 700 700 900 300
+            adb shell input swipe 80 250 240 330 400
             python3 .github/scripts/tap.py "stickers"
             sleep 2
             adb shell uiautomator dump /sdcard/e2.xml && adb shell cat /sdcard/e2.xml | tr '>' '>\n' | grep -o 'text="[^"]\{1,40\}"' | head -12
