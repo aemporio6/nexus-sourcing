@@ -9,6 +9,8 @@ android {
         targetSdk 34
         versionCode runNo
         versionName "1.0." + runNo
+        // only the phone kinds in use today (Samsung S25 = arm64) + the test emulator; keeps the file smaller
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
     signingConfigs {
         // This key only lets a newer build of this small helper app install over the older one on the same phone.
