@@ -1,0 +1,24 @@
+/* The Owner's "Stop" rules are refused by the gateway too (10 Dec 2026):  node tests/gw/t_gw_rules.js */
+const { makeGateway } = require("./stub");
+const seedData = JSON.parse(require("fs").readFileSync(process.env.SEED_FILE || "/home/claude/mt_data/MYTOOL-start-data.json", "utf8")).data;
+const main = seedData.setup.main || seedData.setup;
+main.users = (main.users || []).concat([{ id: "u_fin", name: "Fin", uid: "finance@x.com", role: "finance", active: true }]);
+const G = makeGateway({ format: "mytool-1", schema: 1, savedBy: "aemporio6@gmail.com", data: seedData, tomb: {}, revs: {} }, { T_A: { email: "aemporio6@gmail.com" }, T_FIN: { email: "finance@x.com" } });
+let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if(!c) fails++; };
+const clone = o => JSON.parse(JSON.stringify(o));
+const put = (tok, fn) => { const c = G.call({ op: "read", token: tok }); const nb = clone(c.file); fn(nb.data); return G.call({ op: "write", token: tok, base: c.version, body: nb }); };
+const pay = (no, extra) => Object.assign({ id: no, no, party: "SUP-RT", cur: "RMB", amount: 100, gbp: 11, date: "2026-12-10", direction: "out", status: "paid", type: "balance", allocations: [{ ref: "PO-26-0911", amount: 100 }] }, extra);
+let r = put("T_A", d => { d.parties["SUP-RT"] = { code: "SUP-RT", id: "SUP-RT", name: "Rules Test", type: "supplier" }; d.purchases["PO-26-0911"] = { id: "PO-26-0911", no: "PO-26-0911", party: "SUP-RT", cur: "RMB", total: 1000, status: "ordered", lines: [{ a: 1000 }] }; d.inspections["IN-26-0911"] = { id: "IN-26-0911", no: "IN-26-0911", po: "PO-26-0911", result: "fail" }; });
+ok(r.ok, "setup by the Owner");
+r = put("T_FIN", d => { d.payments["PAY-26-0911"] = pay("PAY-26-0911"); }); ok(r.ok, "rules on Warn (default): the gateway does not stop Finance");
+r = put("T_A", d => { (d.setup.main || d.setup).rules = { balInsp: { on: true, level: "block" }, depPI: { on: true, level: "block" }, overPay: { on: true, level: "block" } }; }); ok(r.ok, "the Owner sets three rules to Stop");
+r = put("T_FIN", d => { d.payments["PAY-26-0912"] = pay("PAY-26-0912"); }); ok(r.status === 403 && /inspection failed/.test(r.error), "Stop: balance after a failed inspection is refused for Finance — " + r.error);
+r = put("T_FIN", d => { d.payments["PAY-26-0913"] = pay("PAY-26-0913", { type: "deposit" }); }); ok(r.status === 403 && /no PI yet/.test(r.error), "Stop: a deposit on an order without PI is refused — " + r.error);
+r = put("T_FIN", d => { d.purchases["PO-26-0911"].piNo = "X-1"; d.payments["PAY-26-0914"] = pay("PAY-26-0914", { type: "deposit", amount: 950, allocations: [{ ref: "PO-26-0911", amount: 950 }] }); }); ok(r.status === 403 && /owes 900/.test(r.error), "Stop: more than the order still owes is refused — " + r.error);
+r = put("T_FIN", d => { d.purchases["PO-26-0911"].piNo = "X-1"; d.payments["PAY-26-0915"] = pay("PAY-26-0915", { type: "deposit", amount: 950, notes: "advance for next order", allocations: [{ ref: "PO-26-0911", amount: 950 }] }); }); ok(r.ok, "…unless the note says “advance”");
+r = put("T_A", d => { d.payments["PAY-26-0916"] = pay("PAY-26-0916"); }); ok(r.ok, "the Owner (admin) is never stopped");
+r = put("T_FIN", d => { d.payments["PAY-26-0911"].notes = "only a note changed"; }); ok(r.ok, "editing a payment without changing its money is not checked again");
+r = put("T_A", d => { (d.setup.main || d.setup).rules = {}; (d.setup.main || d.setup).ledger = { mode: "block" }; d.parties["SUP-OT"] = { code: "SUP-OT", id: "SUP-OT", name: "Other", type: "supplier" }; }); ok(r.ok, "ledger mode Stop");
+r = put("T_FIN", d => { d.payments["PAY-26-0917"] = pay("PAY-26-0917", { party: "SUP-OT", type: "other" }); }); ok(r.status === 403 && /not SUP-OT's order/.test(r.error), "Stop: another supplier's order is refused — " + r.error);
+r = put("T_FIN", d => { d.payments["PAY-26-0918"] = pay("PAY-26-0918", { type: "other", amount: 300, allocations: [{ ref: "PO-26-0911", amount: 10 }] }); }); ok(r.status === 403 && /not on any bill/.test(r.error), "Stop: money not on any bill is refused — " + r.error);
+console.log(fails ? fails + " FAILED" : "ALL PASS"); process.exit(fails ? 1 : 0);

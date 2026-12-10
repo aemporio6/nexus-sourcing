@@ -10786,7 +10786,7 @@ boot();
       same file on two unrelated records · a supplier's payment on another supplier's order · a shipment still "on the way" long
       after its ETA · people switched on without an email.
    3. Home: one line "Data check: all n rules hold ✓" or "n things to look at" → opens Data health. */
-const GW_NEED="2026-12-10";
+const GW_NEED="2026-12-10b";
 function scGwOld(){const v=window.__gwv;return!!(v&&v<GW_NEED&&!(window.MYTOOL&&MYTOOL.demo&&!window.__SC_TEST))}
 const SC_RULES=[["gwver","The data gateway is up to date"],["docdup","A file sits on one record (or on records that belong together)"],["payorder","A supplier's payment is only on that supplier's orders"],["etaold","Shipments past their ETA are marked arrived"],["usermail","Every switched-on person has an email"]];
 SC_RULES.forEach(r=>{if(!HEALTH_RULES.some(x=>x[0]===r[0]))HEALTH_RULES.push(r)});
@@ -10956,7 +10956,7 @@ ruWrap("validatePay","payment","allocations");ruWrap("validateReceive","receive"
 function ruOpen(){document.getElementById("ruwin")?.remove();const w=document.createElement("div");w.id="ruwin";w.className="dbwin";w.style.zIndex="66";w.setAttribute("role","dialog");w.setAttribute("aria-modal","true");w.setAttribute("aria-label","Rules");document.body.appendChild(w);ruDraw()}
 function ruDraw(){const w=document.getElementById("ruwin");if(!w)return;const own=S.isOwner;const lim=+(DEF().approvalGbp||2000);
  w.innerHTML=`<div class="ppbody" style="width:min(900px,100%)"><div class="pphead"><h2>Rules</h2><button type="button" class="btn" data-ru="x">✕ Close</button></div>
- <p class="hint">Your business rules. <b>Warn</b> = a card explains it and Save anyway is possible. <b>Stop</b> = the save is refused for everyone except the Owner (who gets the warning). The ✓ recommended settings are already on.${own?"":" Only the Owner changes them."}</p>
+ <p class="hint">Your business rules. <b>Warn</b> = a card explains it and Save anyway is possible. <b>Stop</b> = the save is refused for everyone except the Owner (who gets the warning) — for payments the data gateway refuses it too, so no device gets round it. The ✓ recommended settings are already on.${own?"":" Only the Owner changes them."}</p>
  <div class="ruitem"><div><b>Payments above ${gbp2(lim)} need a second person's approval</b><br><small>Enforced at the data too. Change the amount in Settings › Rates & defaults.</small></div><span class="status">Always on</span></div>
  ${["payment","receive","purchase"].map(f=>`<h3>${f==="payment"?"Payments":f==="receive"?"Receiving goods":"Orders"}</h3>`+RULES.filter(r=>r.form===f).map(r=>{const c=ruCfg(r.id);const rec=c.on===r.def.on&&c.level===r.def.level&&(r.def.n==null||c.n===r.def.n);
   return`<div class="ruitem ${c.on?"":"off"}"><div><b>${esc(r.t)}</b>${rec?' <small class="rurec">✓ recommended</small>':""}<br><small>${esc(r.h)}</small>${r.def.n!=null?`<br><label><small>${r.id==="newBank"?"Days":r.id==="recvCount"?"Allowed difference %":"More than %"}</small> <input type="number" min="1" max="365" value="${c.n}" data-ru-n="${r.id}" style="width:5em" ${own?"":"disabled"}></label>`:""}</div>
@@ -11125,5 +11125,5 @@ document.addEventListener("click",e=>{if(e.target.closest("[data-askhome]")){e.p
 chRegister({k:"ask",title:"Ask MY TOOL (074 kitna baqi, Joyce ko kitna diya …)",hint:"Plain questions answered from the records — balance, arrival, paid, khata, stock, cash",page:"home",words:"ask question sawal poochho kitna baqi kab aayega khata paid diya stock cash",when:()=>true,run:()=>askOpen()});
 
 </script>
-<script>window.MYTOOL_VERSION='4f1346bb4d';if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const d=document.createElement('div');d.id='mt_upd';d.innerHTML='<b>New version of MY TOOL is ready</b> <button type="button">Reload</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}})});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{})}</script>
+<script>window.MYTOOL_VERSION='938d2c7dde';if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const d=document.createElement('div');d.id='mt_upd';d.innerHTML='<b>New version of MY TOOL is ready</b> <button type="button">Reload</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}})});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{})}</script>
 </body></html>

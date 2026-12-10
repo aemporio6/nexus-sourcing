@@ -5,8 +5,8 @@ R = os.path.dirname(os.path.abspath(__file__))
 
 # the app and the data gateway must agree on the gateway version (selfcheck.js GW_NEED == tools/gateway.gs GW_VERSION)
 import re as _re
-_gn=_re.search(r'GW_NEED="([0-9-]+)"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"src/app/selfcheck.js")).read())
-_gv=_re.search(r'GW_VERSION = "([0-9-]+)"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"tools/gateway.gs")).read())
+_gn=_re.search(r'GW_NEED="([0-9a-z-]+)"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"src/app/selfcheck.js")).read())
+_gv=_re.search(r'GW_VERSION = "([0-9a-z-]+)"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"tools/gateway.gs")).read())
 if not _gn or not _gv or _gn.group(1)!=_gv.group(1):
     sys.exit("BUILD STOPPED - gateway version and app GW_NEED differ: %s vs %s" % (_gv and _gv.group(1), _gn and _gn.group(1)))
 

@@ -28,7 +28,7 @@ process.env.MT_URL=process.env.MT_URL||"http://localhost:8093/index.html?demo";c
  t("Home's work list has the gateway item with How to update",H.gwRow&&H.btn,H);
  await pg.click('[data-scact="scgw"]');await pg.waitForTimeout(300);
  t("How to update opens the steps (same deployment, New version)",await pg.evaluate(()=>/New version/.test(document.getElementById("scgw")?.innerText||"")));
- const ok2=await pg.evaluate(()=>{document.getElementById("scgw")?.remove();window.__gwv="2026-12-10";S._att=null;const h=healthRun(true);return!h.issues.some(i=>i.rule==="gwver")});
+ const ok2=await pg.evaluate(()=>{document.getElementById("scgw")?.remove();window.__gwv="2026-12-10b";S._att=null;const h=healthRun(true);return!h.issues.some(i=>i.rule==="gwver")});
  t("an up-to-date gateway gives no warning",ok2);
  t("no page errors",!errs.length,errs);
  console.log(`\n${ok} passed, ${bad} failed`);await br.close();process.exit(bad?1:0)})();

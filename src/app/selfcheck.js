@@ -5,7 +5,7 @@
       same file on two unrelated records · a supplier's payment on another supplier's order · a shipment still "on the way" long
       after its ETA · people switched on without an email.
    3. Home: one line "Data check: all n rules hold ✓" or "n things to look at" → opens Data health. */
-const GW_NEED="2026-12-10";
+const GW_NEED="2026-12-10b";
 function scGwOld(){const v=window.__gwv;return!!(v&&v<GW_NEED&&!(window.MYTOOL&&MYTOOL.demo&&!window.__SC_TEST))}
 const SC_RULES=[["gwver","The data gateway is up to date"],["docdup","A file sits on one record (or on records that belong together)"],["payorder","A supplier's payment is only on that supplier's orders"],["etaold","Shipments past their ETA are marked arrived"],["usermail","Every switched-on person has an email"]];
 SC_RULES.forEach(r=>{if(!HEALTH_RULES.some(x=>x[0]===r[0]))HEALTH_RULES.push(r)});

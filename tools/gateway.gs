@@ -19,7 +19,7 @@ var ADMINS = ["aemporio6@gmail.com", "vartleaves.data@gmail.com"];   /* the Owne
 var OWNER = "aemporio6@gmail.com";   /* the account this script runs as */
 var FOLDER = "MY TOOL – DATA", FILE = "MYTOOL-DATA.json", FILES_FOLDER = "MY TOOL – FILES";
 var SENSITIVE = ["bank", "beneficiary", "account", "accountNo", "iban", "swift", "sortCode", "sort", "routing", "number"]; /* hidden from roles without "bank" */
-var GW_VERSION = "2026-12-10";  /* the app checks this: an older gateway shows a red line on the Owner's Home (build.py keeps app and gateway in step) */
+var GW_VERSION = "2026-12-10b";  /* the app checks this: an older gateway shows a red line on the Owner's Home (build.py keeps app and gateway in step) */
 var MAX_UPLOAD = 20 * 1024 * 1024;
 
 /* ================= entry ================= */
@@ -199,6 +199,7 @@ function enforce(curJ, next, who){
   if(canon(curMain.users || []) !== canon(nextMain.users || []) || canon(curMain.roles || {}) !== canon(nextMain.roles || {})) fail(403, "only an admin can change users or roles");
   if(!who.perms.setup && canon(cd.setup || {}) !== canon(nd.setup || {})) fail(403, "your role cannot change Setup");
   approvalRules(cd, nd, nextMain, who);
+  ownerRules(cd, nd, nextMain, who);
   var cols = Object.keys(cd);
   for(var i = 0; i < cols.length; i++){
     var c = cols[i]; if(c === "setup" || c === "log" || c === "errors" || c === "views" || c === "counters") continue;
@@ -216,6 +217,33 @@ function enforce(curJ, next, who){
     if(c === "versions") continue;   /* anyone who may save adds to the history */
     if(!who.perms.create){ var nids = Object.keys(b); for(var m = 0; m < nids.length; m++) if(!a[nids[m]]) fail(403, "your role cannot create " + c + "/" + nids[m]); }
   }
+}
+/* the Owner's own rules (10 Dec 2026, Settings › Rules): a rule set to "Stop" is refused HERE too, for everyone but an admin, so no
+   device or browser trick gets round it. Rules on Off / Warn are only shown on the device. Only new or changed payments are checked. */
+function ownerRules(cd, nd, main, who){
+  var R = main.rules || {}, LG = main.ledger || {}; var stop = function(id){ var c = R[id]; return !!(c && c.on !== false && c.level === "block"); };
+  var anyStop = ["balInsp", "depPI", "newBank", "overPay"].some(stop) || LG.mode === "block"; if(!anyStop) return;
+  var a = cd.payments || {}, b = nd.payments || {}, P = nd.purchases || {}, I = nd.inspections || {}, PT = nd.parties || {};
+  var po = function(no){ if(P[no]) return P[no]; var ks = Object.keys(P); for(var i = 0; i < ks.length; i++) if(P[ks[i]] && P[ks[i]].no === no) return P[ks[i]]; return null; };
+  var pty = function(code){ if(PT[code]) return PT[code]; var ks = Object.keys(PT); for(var i = 0; i < ks.length; i++) if(PT[ks[i]] && PT[ks[i]].code === code) return PT[ks[i]]; return null; };
+  var day = Utilities.formatDate(new Date(), "Europe/London", "yyyy-MM-dd");
+  var counted = function(x){ return x && !x.deletedAt && x.status === "paid" && !(x.needsApproval && !x.approved); };
+  Object.keys(b).forEach(function(id){
+    var o = a[id], n = b[id]; if(!n || n.deletedAt || n.direction === "in" || n.status === "cancelled") return;
+    if(o && canon(o.allocations || []) === canon(n.allocations || []) && +o.amount === +n.amount && o.type === n.type && o.party === n.party) return;   /* not changed in money */
+    var al = n.allocations || [];
+    al.forEach(function(x){ var p = x.ref && po(x.ref); if(!p) return;
+      if(stop("balInsp") && ["balance", "final", "full"].indexOf(n.type) >= 0 && !p.noInspection){ var ins = Object.keys(I).map(function(k){ return I[k]; }).filter(function(i){ return i && !i.deletedAt && i.po === p.no; });
+        if(ins.some(function(i){ return /fail/i.test(String(i.result || "")); }) && !ins.some(function(i){ return /pass|ok/i.test(String(i.result || "")); })) fail(403, "Owner's rule: " + p.no + " — the inspection failed, the balance cannot be paid (" + id + ")");
+        if(ins.length && !ins.some(function(i){ return /pass|ok/i.test(String(i.result || "")); })) fail(403, "Owner's rule: " + p.no + " — wait for the inspection result before paying the balance (" + id + ")"); }
+      if(stop("depPI") && n.type === "deposit" && !(p.piNo || p.piLink || (p.docs && p.docs.pi) || (p.links || []).some(function(l){ return /\bPI\b|proforma|invoice/i.test(String(l.label || "")); }))) fail(403, "Owner's rule: " + p.no + " has no PI yet — no deposit (" + id + ")");
+      if(stop("overPay") && n.cur === (p.cur || "RMB") && !/advance/i.test(String(x.note || n.notes || ""))){ var tot = +p.total || (p.lines || []).reduce(function(s, l){ return s + (+l.a || 0); }, 0); if(tot > 0){ var paid = 0; Object.keys(b).forEach(function(k){ var y = b[k]; if(k === id || !counted(y) || y.cur !== n.cur) return; (y.allocations || []).forEach(function(z){ if(z.ref === p.no) paid += +z.amount || 0; }); });
+        if(paid + (+x.amount || 0) > tot + 0.5) fail(403, "Owner's rule: " + p.no + " owes " + (Math.round((tot - paid) * 100) / 100) + " " + n.cur + " — " + id + " puts " + x.amount + " on it (write “advance” in the note if it is on purpose)"); } }
+      if(LG.mode === "block" && n.party && p.party && p.party !== n.party){ var t = pty(n.party); if(!t || !t.type || t.type === "supplier") fail(403, "Ledger rule: " + p.no + " is not " + n.party + "'s order (" + id + ")"); }
+    });
+    if(LG.mode === "block"){ var placed = al.reduce(function(s, x){ return s + (+x.amount || 0); }, 0); if(placed > 0 && Math.abs((+n.amount || 0) - placed) > 0.01 && !al.some(function(x){ return !x.ref && String(x.note || "").trim(); })) fail(403, "Ledger rule: part of " + id + " is not on any bill"); }
+    if(stop("newBank") && n.party){ var t2 = pty(n.party); var ch = t2 && (t2.beneficiaryChangedAt || t2.bankChangedAt); var nd2 = +((R.newBank || {}).n || 14); if(ch){ var d0 = new Date(String(ch).slice(0, 10) + "T00:00:00Z"); d0.setUTCDate(d0.getUTCDate() + nd2); if(Utilities.formatDate(d0, "UTC", "yyyy-MM-dd") > day) fail(403, "Owner's rule: " + n.party + "'s bank details changed " + String(ch).slice(0, 10) + " — no payment for " + nd2 + " days (" + id + ")"); } }
+  });
 }
 /* approvals (17 Nov 2026): the person who asked never approves; nothing above the limit is counted without approval */
 function approvalRules(cd, nd, main, who){
