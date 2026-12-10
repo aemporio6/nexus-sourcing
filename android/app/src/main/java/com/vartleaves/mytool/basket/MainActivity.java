@@ -184,6 +184,12 @@ public class MainActivity extends Activity {
             android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(720, 1560, android.graphics.Bitmap.Config.ARGB_8888); new android.graphics.Canvas(bm).drawColor(0xFF88AACC);
             java.io.File f = new java.io.File(Basket.dir(this), "screen-demo.png"); try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }
             startActivity(new Intent(this, PanelActivity.class).putExtra("shot", f.getAbsolutePath())); } catch (Exception ignored) { } }
+        /* used by the build check: reads the made-up files the check put in this app's own folder (invented test order only if the phone has no order list) */
+        if (i != null && i.getBooleanExtra("demoStudy", false)) { i.removeExtra("demoStudy"); try {
+            if (Basket.prefs(this).getString("brief", "").isEmpty()) Basket.prefs(this).edit().putString("brief", "{\"n\":1,\"orders\":[{\"k\":\"953\",\"t\":\"953 · Test handle · 4 ctn\",\"pi\":\"WAP-TEST-0953\",\"total\":33200,\"cur\":\"RMB\",\"leftN\":23200,\"sup\":\"Testco Hardware\",\"skus\":[\"TST-HANDLE-01\"]}]}").apply();
+            java.util.ArrayList<android.net.Uri> us = new java.util.ArrayList<>(); java.io.File[] fs = new java.io.File(getExternalFilesDir(null), "demo").listFiles();
+            if (fs != null) { java.util.Arrays.sort(fs); for (java.io.File f : fs) us.add(android.net.Uri.fromFile(f)); }
+            startActivity(new Intent(this, StudyActivity.class).putParcelableArrayListExtra("uris", us).putExtra("pick", false)); } catch (Exception ignored) { } }
         if (i != null && i.getBooleanExtra("demoText", false)) { i.removeExtra("demoText"); startActivity(new Intent(this, PanelActivity.class).putExtra("text", "Tracking 1Z999AA10123456784")); }
     }
     @Override protected void onResume() { super.onResume(); EdgeService.startIfWanted(this); refresh(); Basket.check(this, (ok, t) -> { if (!isFinishing()) refresh(); }); Basket.notifyBasket(this); if (head != null) head.postDelayed(this::refresh, 700); }

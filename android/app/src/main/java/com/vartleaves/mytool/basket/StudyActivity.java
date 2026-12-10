@@ -87,6 +87,7 @@ public class StudyActivity extends Activity {
         try {
             ContentResolver cr = getContentResolver(); String name = null;
             try (Cursor q = cr.query(u, null, null, null, null)) { if (q != null && q.moveToFirst()) { int ni = q.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (ni >= 0) name = q.getString(ni); } } catch (Exception ignored) { }
+            if (name == null && u.getLastPathSegment() != null) name = u.getLastPathSegment();
             if (name == null) name = "file-" + System.currentTimeMillis(); name = name.replaceAll("[\\\\/:*?\"<>|\\n\\r]", "_");
             File dir = new File(getCacheDir(), "study"); dir.mkdirs(); File f = new File(dir, System.currentTimeMillis() + "_" + name);
             long total = 0; try (InputStream is = cr.openInputStream(u); OutputStream os = new FileOutputStream(f)) { byte[] buf = new byte[65536]; int n; while (is != null && (n = is.read(buf)) > 0) { total += n; if (total > Basket.MAX_BYTES) break; os.write(buf, 0, n); } }
