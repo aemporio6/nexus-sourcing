@@ -189,6 +189,16 @@ public class MainActivity extends Activity {
             if (Basket.prefs(this).getString("brief", "").isEmpty()) Basket.prefs(this).edit().putString("brief", "{\"n\":1,\"orders\":[{\"k\":\"953\",\"t\":\"953 · Test handle · 4 ctn\",\"pi\":\"WAP-TEST-0953\",\"total\":33200,\"cur\":\"RMB\",\"leftN\":23200,\"sup\":\"Testco Hardware\",\"skus\":[\"TST-HANDLE-01\"]}]}").apply();
             java.util.ArrayList<android.net.Uri> us = new java.util.ArrayList<>(); java.io.File[] fs = new java.io.File(getExternalFilesDir(null), "demo").listFiles();
             if (fs != null) { java.util.Arrays.sort(fs); for (java.io.File f : fs) us.add(android.net.Uri.fromFile(f)); }
+            android.util.Log.i("MTStudy", "demo dir " + new java.io.File(getExternalFilesDir(null), "demo") + " files " + (fs == null ? "null" : String.valueOf(fs.length)));
+            if (us.isEmpty()) { /* could not read the pushed files: make the same kind of files here */
+                java.io.File dd = new java.io.File(getCacheDir(), "demo"); dd.mkdirs();
+                android.graphics.pdf.PdfDocument pd = new android.graphics.pdf.PdfDocument(); android.graphics.pdf.PdfDocument.Page pg = pd.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, 1).create());
+                android.graphics.Paint pt = new android.graphics.Paint(); pt.setTextSize(14); int y = 60;
+                for (String t : new String[]{"COMMERCIAL INVOICE", "Invoice No.: WAP-TEST-0953", "Seller: Testco Hardware Co., Ltd", "Item TST-HANDLE-01 window handle 2000 pcs", "Total Amount: RMB 33,200.00", "Balance due: 23,200.00"}) { pg.getCanvas().drawText(t, 40, y, pt); y += 24; }
+                pd.finishPage(pg); java.io.File pf = new java.io.File(dd, "a-invoice.pdf"); try (java.io.FileOutputStream o = new java.io.FileOutputStream(pf)) { pd.writeTo(o); } pd.close(); us.add(android.net.Uri.fromFile(pf));
+                android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(900, 500, android.graphics.Bitmap.Config.ARGB_8888); android.graphics.Canvas cv = new android.graphics.Canvas(bm); cv.drawColor(0xFFFFFFFF); pt.setTextSize(40); pt.setColor(0xFF000000); y = 80;
+                for (String t : new String[]{"PAYMENT RECEIPT", "Paid to Testco Hardware", "Amount 23,200.00 RMB", "For order 953"}) { cv.drawText(t, 40, y, pt); y += 80; }
+                java.io.File bf = new java.io.File(dd, "b-receipt.png"); try (java.io.FileOutputStream o = new java.io.FileOutputStream(bf)) { bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); } us.add(android.net.Uri.fromFile(bf)); }
             startActivity(new Intent(this, StudyActivity.class).putParcelableArrayListExtra("uris", us).putExtra("pick", false)); } catch (Exception ignored) { } }
         if (i != null && i.getBooleanExtra("demoText", false)) { i.removeExtra("demoText"); startActivity(new Intent(this, PanelActivity.class).putExtra("text", "Tracking 1Z999AA10123456784")); }
     }

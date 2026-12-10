@@ -93,7 +93,7 @@ public class StudyActivity extends Activity {
             long total = 0; try (InputStream is = cr.openInputStream(u); OutputStream os = new FileOutputStream(f)) { byte[] buf = new byte[65536]; int n; while (is != null && (n = is.read(buf)) > 0) { total += n; if (total > Basket.MAX_BYTES) break; os.write(buf, 0, n); } }
             if (total > Basket.MAX_BYTES) { f.delete(); Toast.makeText(this, name + " is bigger than 25 MB — share its Drive link instead", Toast.LENGTH_LONG).show(); return; }
             Item it = new Item(); it.file = f; it.name = name; it.mime = cr.getType(u); items.add(it); drawCard(it); study(it);
-        } catch (Exception e) { Toast.makeText(this, "Could not open the file: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+        } catch (Exception e) { android.util.Log.w("MTStudy", "open " + u, e); Toast.makeText(this, "Could not open the file: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
     }
     private void study(Item it) {
         it.busy = true; redraw(it);

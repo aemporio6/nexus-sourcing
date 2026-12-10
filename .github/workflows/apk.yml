@@ -126,6 +126,7 @@ jobs:
             adb shell input swipe 500 1600 500 400 600 && sleep 2
             adb shell uiautomator dump /sdcard/s3.xml && adb shell cat /sdcard/s3.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -60
             adb shell screencap -p /sdcard/study.png && adb pull /sdcard/study.png study.png || true
+            adb logcat -d -s MTStudy:V | tail -30
             adb logcat -d -s AndroidRuntime:E | tail -40
       - uses: actions/upload-artifact@v4
         if: always()
