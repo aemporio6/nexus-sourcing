@@ -31,6 +31,14 @@ button{width:100%;margin-top:16px;padding:14px;font:inherit;font-weight:700;colo
   <button id="b" type="button">Send · 发送</button>
   <ul id="o" class="s" aria-live="polite"></ul>
  </div>
+ <details class="card" id="lnd"><summary>No Excel? Type the invoice lines here · 没有 Excel？在这里填写发票明细</summary>
+  <label for="ino">Invoice / PI number · 发票号</label><input id="ino" type="text" maxlength="60" placeholder="e.g. WAP-UK-JW20261205001">
+  <label for="icu">Currency · 币种</label><select id="icu"><option>RMB</option><option>USD</option><option>GBP</option><option>EUR</option></select>
+  <div style="overflow-x:auto"><table id="lt" style="width:100%;border-collapse:collapse;margin-top:10px;font-size:14px"><thead><tr><th style="text-align:left">Product / SKU · 产品</th><th>Packs · 数量</th><th>Unit price · 单价</th><th>Cartons · 箱数</th></tr></thead><tbody></tbody></table></div>
+  <button id="la" type="button" style="background:#fff;color:#2f5f8f;border:1px solid #2f5f8f">+ Line · 加一行</button>
+  <p id="lsum" class="s"></p>
+  <button id="ls" type="button">Send these lines · 发送明细</button>
+ </details>
  <p class="s">This link can only send files. It cannot open or read anything. · 此链接只能发送文件，不能查看任何内容。</p>
 </div>
 <div id="dead" hidden><h1>This upload link is not active</h1><p id="why"></p><p>Please ask Vartleaves for a new link. · 此链接已失效，请向 Vartleaves 索取新的链接。</p></div>
@@ -54,5 +62,15 @@ button{width:100%;margin-top:16px;padding:14px;font:inherit;font-weight:700;colo
    r.onload=function(){var b64=String(r.result).split(",")[1]||"";call({op:"supplierUpload",tok:tok,name:f.name,mime:f.type,b64:b64,kind:$("k").value,note:$("n").value,po:$("po").value}).then(function(j){if(j&&j.ok){li.className="ok";li.textContent="✓ "+f.name+" — received · 已收到"}else{li.className="bad";li.textContent="✗ "+f.name+" — "+((j&&j.error)||"not sent")}next()}).catch(function(){li.className="bad";li.textContent="✗ "+f.name+" — not sent (network)";next()})};
    r.readAsDataURL(f)}
   next()};
+ /* typed invoice lines (10 Dec 2026): checked here, sent as a small CSV file through the same door */
+ function lrow(){var tr=document.createElement("tr");["text","number","number","number"].forEach(function(t,i){var td=document.createElement("td");var x=document.createElement("input");x.type=t;if(t==="number"){x.min="0";x.step=i===2?"0.0001":"1";x.style.width="90px"}x.style.padding="8px";x.oninput=lsum;td.appendChild(x);tr.appendChild(td)});$("lt").tBodies[0].appendChild(tr)}
+ function lrows(){return [].slice.call($("lt").tBodies[0].rows).map(function(tr){var v=[].slice.call(tr.querySelectorAll("input")).map(function(x){return x.value.trim()});return{p:v[0],q:+v[1]||0,u:+v[2]||0,c:+v[3]||0}}).filter(function(r){return r.p||r.q||r.u})}
+ function lsum(){var L=lrows();var t=0,q=0,c=0;L.forEach(function(r){t+=r.q*r.u;q+=r.q;c+=r.c});$("lsum").textContent=L.length?(L.length+" lines · "+q+" packs · "+c+" cartons · total "+$("icu").value+" "+t.toFixed(2)):""}
+ for(var k0=0;k0<3;k0++)lrow();$("la").onclick=lrow;$("icu").onchange=lsum;
+ $("ls").onclick=function(){var L=lrows();var bad=L.filter(function(r){return !r.p||!(r.q>0)||!(r.u>0)});if(!L.length){alert("Type at least one line · 请至少填写一行");return}if(bad.length){alert("Every line needs product, packs and unit price · 每行都需要产品、数量和单价");return}var ino=($("ino").value||"").trim();if(!ino){alert("Type the invoice / PI number · 请填写发票号");return}
+  var t=0;L.forEach(function(r){t+=r.q*r.u});if(!confirm(L.length+" lines, total "+$("icu").value+" "+t.toFixed(2)+" — send? · 发送？"))return;
+  var q=function(x){x=String(x);return /[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};var csv="Invoice No,Product,Qty,Unit Price,Amount,Cartons,Currency\n"+L.map(function(r){return [ino,r.p,r.q,r.u,(r.q*r.u).toFixed(2),r.c||"",$("icu").value].map(q).join(",")}).join("\n");
+  var b64=btoa(unescape(encodeURIComponent(csv)));var o=$("o");var li=document.createElement("li");li.textContent="CI lines "+ino+".csv …";o.appendChild(li);$("ls").disabled=true;
+  call({op:"supplierUpload",tok:tok,name:"CI lines "+ino.replace(/[^A-Za-z0-9 _.-]/g,"")+".csv",mime:"text/csv",b64:b64,kind:"Invoice (PI / CI)",note:"Typed on the upload page · "+L.length+" lines · total "+$("icu").value+" "+t.toFixed(2)+($("n").value?" · "+$("n").value:""),po:$("po").value}).then(function(j){$("ls").disabled=false;if(j&&j.ok){li.className="ok";li.textContent="✓ Invoice lines "+ino+" — received · 已收到";$("lt").tBodies[0].innerHTML="";for(var k1=0;k1<3;k1++)lrow();lsum()}else{li.className="bad";li.textContent="✗ "+((j&&j.error)||"not sent")}}).catch(function(){$("ls").disabled=false;li.className="bad";li.textContent="✗ not sent — network"})};
 })();
 </script></body></html>

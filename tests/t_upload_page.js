@@ -14,6 +14,13 @@ const tok=crypto.randomBytes(24).toString("base64url");const GID="AKfycbTESTtest
  const lis=await p.evaluate(()=>[...document.querySelectorAll("#o li")].map(l=>l.className+"|"+l.textContent));ok(/^ok\|✓ t_up_a\.pdf/.test(lis[0])&&/^bad\|✗ t_up_b\.exe — This type of file/.test(lis[1]),"PDF received ✓ · .exe refused with the reason");
  const L=G.call({op:"inboxList",token:"T"}).list;ok(L.length===1&&L[0].name==="t_up_a.pdf"&&L[0].kind==="Packing list"&&L[0].note==="78 ctn","the file is in the supplier’s inbox with kind and note");
  ok(Buffer.from(G.call({op:"inboxFile",token:"T",id:L[0].id}).b64,"base64").toString()==="%PDF-1.4 hello","the bytes arrived unchanged");
+ /* typed invoice lines (10 Dec 2026): checked on the page, sent as a small CSV through the same door */
+ p.on("dialog",d=>d.accept());await p.click("#lnd summary");await p.fill("#ino","TST-PI-777");
+ const ins=await p.$$("#lt tbody tr");const fill=async(r,v)=>{const i=await ins[r].$$("input");for(let k=0;k<v.length;k++)await i[k].fill(String(v[k]))};await fill(0,["Window handle white",100,10.5,2]);await fill(1,["Spindle, long",50,2,1]);
+ ok(/2 lines · 150 packs · 3 cartons · total RMB 1150\.00/.test(await p.textContent("#lsum")),"the page adds up the typed lines (packs, cartons, total)");
+ await p.click("#ls");await p.waitForFunction(()=>[...document.querySelectorAll("#o li")].some(l=>/Invoice lines TST-PI-777/.test(l.textContent)),null,{timeout:15000});
+ const L2=G.call({op:"inboxList",token:"T"}).list.find(x=>/CI lines TST-PI-777/.test(x.name));const csv=L2&&Buffer.from(G.call({op:"inboxFile",token:"T",id:L2.id}).b64,"base64").toString();
+ ok(!!L2&&L2.kind==="Invoice (PI / CI)"&&/2 lines · total RMB 1150\.00/.test(L2.note)&&/^Invoice No,Product,Qty,Unit Price,Amount,Cartons,Currency\nTST-PI-777,Window handle white,100,10.5,1050.00,2,RMB\nTST-PI-777,"Spindle, long",50,2,100.00,1,RMB$/.test(csv),"the lines arrive as a CSV in the supplier inbox, quoted where needed "+(csv||""));
  const q=await ctx.newPage();await q.goto(`http://localhost:8098/upload.html#u=${"x".repeat(32)}&g=${GID}`);await q.waitForSelector("#dead:not([hidden])",{timeout:10000});ok(await q.evaluate(()=>document.getElementById("form").hidden),"a wrong link shows only “not active”");
  const q2=await ctx.newPage();await q2.goto("http://localhost:8098/upload.html");await q2.waitForSelector("#dead:not([hidden])");ok(/not complete/.test(await q2.textContent("#why")),"a cut-off link says so");
  const html=fs.readFileSync(__dirname+"/../upload.html","utf8");ok(!/googleapis|gsi\/client|localStorage|document\.cookie/.test(html)&&/connect-src https:\/\/script\.google\.com/.test(html),"the page has no sign-in, no storage, and may only connect to the gateway");

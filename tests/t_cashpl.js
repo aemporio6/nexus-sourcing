@@ -1,0 +1,21 @@
+// Marhala 6: money ahead (13 weeks) + month by month. Invented records.
+process.env.MT_URL=process.env.MT_URL||"http://localhost:8093/index.html?demo";const h=require("./imp/h.js");
+(async()=>{const {br,pg,errs}=await h.open();let ok=0,bad=0;const t=(n,c,x)=>{c?ok++:bad++;console.log((c?"PASS ":"FAIL ")+n+(c?"":" → "+String(JSON.stringify(x)).slice(0,700)))};
+ const R=await pg.evaluate(async()=>{S.isOwner=true;const _cn=cashNeeded;window.__cnStub=[{due:addDays(today(),10),gbp:3000,kind:"po",col:"purchases",id:"PO-TEST",text:"PO-TEST balance"},{due:addDays(today(),-5),gbp:500,kind:"po",col:"purchases",id:"PO-OLD",text:"PO-OLD overdue"},{due:addDays(today(),40),gbp:2000,kind:"po",col:"shipments",id:"SH-TEST",text:"SH freight"}];cpWeeks=(o=>function(){const k=cashNeeded;cashNeeded=()=>window.__cnStub;try{return o.apply(this,arguments)}finally{cashNeeded=k}})(cpWeeks);
+  D.salesStats=(D.salesStats||[]).concat([{type:"ebay",sku:"X",from:addDays(today(),-59),to:today(),net:600}]);
+  const a=cpWeeks();await setupPatch(["cash"],{open:3000,openAt:today(),inMode:"sales"},"t");const b=cpWeeks();await setupPatch(["cash"],{open:3000,openAt:today(),inMode:"typed",inWeek:100},"t");const c=cpWeeks();
+  return{inW:a.inW,w0:a.weeks[0].out,short:b.short&&b.short.from,balB:b.weeks.map(w=>w.bal).slice(0,3),typedIn:c.inW,shortC:c.short&&Math.round(-c.short.bal)}});
+ t("money in per week from marketplace reports = 60-day net ÷ 60 × 7",Math.abs(R.inW-70)<1,R);
+ t("an overdue payment counts in this week",R.w0>=500,R);
+ t("with £3,000 in the bank: still fine after week 1, short when the £3,000 falls due",R.short&&R.balB[0]>0,R);
+ t("typed money in per week is used instead",R.typedIn===100&&R.shortC>0,R);
+ await pg.evaluate(()=>{S._att=null;go("home")});await pg.waitForTimeout(800);
+ t("Home: Cash short-by line when a week goes below 0",await pg.evaluate(()=>/Cash:.*short by/.test(document.querySelector(".cpline")?.innerText||"")));
+ await pg.evaluate(()=>cpOpen("cash"));await pg.waitForTimeout(300);let w=await pg.evaluate(()=>document.getElementById("cpwin").innerText);
+ t("window: weeks with in / out / balance and what goes out",/Week of/.test(w)&&/PO-TEST balance/.test(w)&&/Short by/.test(w),w.slice(0,500));
+ const M=await pg.evaluate(()=>{const sup=(D.parties||[]).find(p=>p.type==="supplier").code;D.purchases.push({no:"PO-26-0931",id:"PO-26-0931",party:sup,date:today(),status:"ordered",cur:"GBP",total:1000,account:(SET().companies||[])[0]?.id,lines:[{sku:"",p:"x",q:1,u:1000,a:1000}],links:[]});const m=cpMonths().find(x=>x.m===today().slice(0,7));return{goods:m&&m.goods,co:m&&Object.keys(m.byCo),sales:m&&m.sales}});
+ t("month by month: this month's goods bought include the new order, split by company",M.goods>=1000&&M.co.length>=1,M);
+ await pg.evaluate(()=>{S.cp.tab="months";cpDraw()});w=await pg.evaluate(()=>document.getElementById("cpwin").innerText);
+ t("month tab shows goods / freight / other / paid out / sales and by company / brand",/Goods bought by company/.test(w)&&/Goods bought by brand/.test(w)&&/Not a profit/.test(w),w.slice(0,400));
+ t("no page errors",!errs.length,errs);
+ console.log(`\n${ok} passed, ${bad} failed`);await br.close();process.exit(bad?1:0)})();

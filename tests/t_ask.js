@@ -1,0 +1,20 @@
+// Marhala 7: Ask MY TOOL — answers from the records, never made up. Uses the start data (public) + invented records.
+process.env.MT_URL=process.env.MT_URL||"http://localhost:8093/index.html?demo";const h=require("./imp/h.js");
+(async()=>{const {br,pg,errs}=await h.open();let ok=0,bad=0;const t=(n,c,x)=>{c?ok++:bad++;console.log((c?"PASS ":"FAIL ")+n+(c?"":" → "+String(JSON.stringify(x)).slice(0,700)))};
+ const R=await pg.evaluate(()=>{S.isOwner=true;D.parties.push({code:"SUP-094",id:"SUP-094",name:"Zebrafield Trading",type:"supplier",cur:"RMB"});
+  D.purchases.push({no:"PO-26-0921",id:"PO-26-0921",party:"SUP-094",date:"2026-11-01",status:"ordered",cur:"RMB",total:1000,readyDate:"2026-12-20",lines:[{sku:"",p:"x",q:100,u:10,a:1000}],links:[]});
+  D.payments.push({no:"PAY-26-0921",id:"PAY-26-0921",party:"SUP-094",cur:"RMB",amount:300,date:today(),status:"paid",allocations:[{ref:"PO-26-0921",amount:300}]});
+  const q=x=>{const a=askAnswer(x);return a?a.text:null};
+  return{bal:q("921 kitna baqi"),bal2:q("balance 921"),when:q("921 kab aayega"),paid:q("Zebrafield ko kitna diya is mahine"),paidEn:q("paid zebrafield this month"),khata:q("Zebrafield ka khata"),owed:q("kitna dena hai"),none:q("what is the weather")}});
+ t("“921 kitna baqi” → still to pay ¥700 with the next step",/still to pay ¥700\.00/.test(R.bal)&&/next:/.test(R.bal),R.bal);
+ t("English works too (“balance 921”)",/still to pay ¥700/.test(R.bal2||""),R.bal2);
+ t("“921 kab aayega” → not shipped yet, goods ready date",/not shipped yet/.test(R.when)&&/20 Dec 26/.test(R.when),R.when);
+ t("“Zebrafield ko kitna diya is mahine” → ¥300 this month",/Paid to Zebrafield Trading this month: ¥300\.00/.test(R.paid),R.paid);
+ t("English: “paid zebrafield this month”",/¥300\.00/.test(R.paidEn||""),R.paidEn);
+ t("“Zebrafield ka khata” → billed / paid / we owe from the ledger",/billed ¥1,000\.00, paid ¥300\.00 → we owe ¥700\.00/.test(R.khata||""),R.khata);
+ t("“kitna dena hai” → total still to pay suppliers",/Still to pay suppliers: £/.test(R.owed||""),R.owed);
+ t("a question it does not know gets no made-up answer",R.none===null,R.none);
+ await pg.evaluate(()=>{askOpen();askShow("921 kitna baqi");askShow("what is the weather")});await pg.waitForTimeout(200);
+ const w=await pg.evaluate(()=>document.getElementById("askwin").innerText);t("window shows answers with their source, and says plainly when it does not understand",/from the order page/.test(w)&&/I did not understand/.test(w),w.slice(0,500));
+ t("no page errors",!errs.length,errs);
+ console.log(`\n${ok} passed, ${bad} failed`);await br.close();process.exit(bad?1:0)})();

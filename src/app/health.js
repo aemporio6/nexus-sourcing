@@ -9,7 +9,7 @@ const HEALTH_RULES=[
  ["shpo","Shipments point to real orders"],["shqty","Not more shipped than ordered"],["rcqty","Not more received than shipped / ordered"],["shcur","Freight cost has a currency"],
  ["stockneg","No product below 0 in stock"],["movesku","Stock moves point to real products"],["prodsup","Active products have a supplier and price"],["partydup","No party entered twice"],
  ["cur","Currencies are in Setup"],["rates","An exchange rate exists for every currency in use"],["sync","No unchecked changes made by two people at the same time"],["bankstmt","A bank / Wise statement was matched in the last 35 days"]];
-let _health=null,_healthAt=0;
+let _health=null,_healthAt=0;var HEALTH_EXTRA=[];
 function healthRun(force){if(!force&&_health&&Date.now()-_healthAt<4000)return _health;const iss=[];const add=(rule,sev,text,col,id,fix)=>iss.push({rule,sev,text,col,id,fix});const T=today();const tol=0.5;
  const cols=["purchases","shipments","payments","receipts","credits","inspections","moves"];
  cols.forEach(c=>{const seen={};live(D[c]||[]).forEach(x=>{const k=x.no||x.id;if(seen[k])add("dup",3,`${k} is used by two ${c} records`,c,k);seen[k]=1})});
@@ -44,6 +44,8 @@ function healthRun(force){if(!force&&_health&&Date.now()-_healthAt<4000)return _
  const recent=addDays(T,-60);const used=new Set([...pays.filter(x=>(x.date||"")>=recent).map(x=>x.cur),...live(D.purchases).filter(p=>(p.date||"")>=recent).map(p=>p.cur)].filter(c=>c&&c!=="GBP"));used.forEach(c=>{if(rateOn(T,c)==null)add("rates",2,`No ${c}→£ exchange rate`,null,null,{k:"rates"})});
  if(window.MYTOOL&&MYTOOL.conflicts)MYTOOL.conflicts().forEach(x=>{const[c,id]=String(x.key||"").split("/");add("sync",2,x.kind==="field"&&typeof cfPlainText==="function"?cfPlainText(x):x.kind==="field"?`${id} · ${x.other||"someone"} changed ${x.fields.join(", ")} at the same time as ${x.by||"you"} — the later value was kept: ${x.fields.map(f=>`${f}: ${short(x.theirs[f])} → ${short(x.mine[f])}`).join("; ")}`:(x.note||`${id} · changed by two people`),c,id,{k:"sync",at:x.at,key:x.key})});
  {const lastBank=live(D.imports).filter(i=>i.kind==="bank").map(i=>(i.at||i.createdAt||"").slice(0,10)).sort().pop();const anyPay=pays.some(x=>(x.date||"")>=addDays(T,-35));if(anyPay&&(!lastBank||lastBank<addDays(T,-35)))add("bankstmt",1,lastBank?`Last bank statement matched ${fmtD(lastBank)} — import this month's Wise / WorldFirst / bank statement so every payment is confirmed against the bank`:"No bank statement has been matched yet — Import › a Wise / WorldFirst / bank CSV confirms payments against the bank",null,null,{k:"import"})}
+ /* more rules added by later modules (selfcheck.js, ledger.js …): HEALTH_EXTRA.push((add,T)=>{…}) */
+ (typeof HEALTH_EXTRA!=="undefined"?HEALTH_EXTRA:[]).forEach(f=>{try{f(add,T)}catch(e){console.warn("health extra",e)}});
  const failed=new Set(iss.map(i=>i.rule));_health={issues:iss,rules:HEALTH_RULES.map(([k,l])=>({k,l,ok:!failed.has(k),n:iss.filter(i=>i.rule===k).length})),at:nowIso()};_healthAt=Date.now();return _health}
 const short=v=>{const s=v==null?"(empty)":typeof v==="object"?JSON.stringify(v):String(v);return s.length>40?s.slice(0,40)+"…":s};
 /* Alerts: the serious ones (data that is wrong), not the reminders */

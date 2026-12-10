@@ -19,6 +19,7 @@ var ADMINS = ["aemporio6@gmail.com", "vartleaves.data@gmail.com"];   /* the Owne
 var OWNER = "aemporio6@gmail.com";   /* the account this script runs as */
 var FOLDER = "MY TOOL – DATA", FILE = "MYTOOL-DATA.json", FILES_FOLDER = "MY TOOL – FILES";
 var SENSITIVE = ["bank", "beneficiary", "account", "accountNo", "iban", "swift", "sortCode", "sort", "routing", "number"]; /* hidden from roles without "bank" */
+var GW_VERSION = "2026-12-10";  /* the app checks this: an older gateway shows a red line on the Owner's Home (build.py keeps app and gateway in step) */
 var MAX_UPLOAD = 20 * 1024 * 1024;
 
 /* ================= entry ================= */
@@ -35,6 +36,7 @@ function doPost(e){
   }
   try{ if(req.op === "write" || out.status >= 400) logLine((out.status >= 400 ? "REFUSED " : "ok ") + (req.op || "?") + " " + (out.email || "-") + " " + (out.error || "") + " " + (Date.now() - t0) + "ms"); }catch(_){}
   delete out.email;
+  out.gv = GW_VERSION;
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 function doGet(){ return ContentService.createTextOutput(JSON.stringify({ app: "MY TOOL gateway", ok: true })).setMimeType(ContentService.MimeType.JSON); }

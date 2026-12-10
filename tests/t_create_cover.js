@@ -13,7 +13,7 @@ const{chromium}=require("playwright");const{execSync}=require("child_process");c
  /* a new Setup tab or list appears by itself */
  ok(await p.evaluate(()=>SETUP_TABS.filter(t=>t[0]!=="users").every(([k])=>chItems().some(i=>i.extra==="set_"+k))),"every Settings tab is in Create (taken from the tab list itself)");
  /* the build refuses a module that is not in Create */
- const R=path.join(__dirname,"..");fs.writeFileSync(R+"/src/app/zz_probe.js","/* a new module without a Create entry */\nconst zzProbe=1;\n");const bp=fs.readFileSync(R+"/build.py","utf8");fs.writeFileSync(R+"/build_probe.py",bp.replace('"create_order", "events"]','"create_order", "zz_probe", "events"]'));
+ const R=path.join(__dirname,"..");fs.writeFileSync(R+"/src/app/zz_probe.js","/* a new module without a Create entry */\nconst zzProbe=1;\n");const bp=fs.readFileSync(R+"/build.py","utf8");fs.writeFileSync(R+"/build_probe.py",bp.replace('"create_order", "events"','"create_order", "zz_probe", "events"'));
  let out="";try{out=execSync(`cd ${R} && python3 build_probe.py --demo-seed /tmp/mt_empty_seed --out /tmp/zz_probe.html 2>&1`).toString()}catch(e){out=String(e.stdout||"")+String(e.stderr||"")+String(e.message||"")}fs.unlinkSync(R+"/src/app/zz_probe.js");fs.unlinkSync(R+"/build_probe.py");
  ok(/BUILD STOPPED/.test(out)&&/zz_probe/.test(out),"the build stops when a new module has no Create entry");
  await b.close();process.exit(fails?1:0)})();

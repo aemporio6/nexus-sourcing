@@ -35,6 +35,7 @@ async function gw(op, extra){
     const j = await r.json().catch(() => ({ error: "gateway answered with something that is not JSON", status: 502 }));
     if(j.status === 401 && attempt === 0){ token = null; continue; }
     if(j.status === 410 && j.moved) followMove({ data: { setup: { main: { movedTo: j.moved } } } });
+    try{ window.__gwv = j.gv || "0000-00-00"; }catch(_){}
     if(j.error){ const e = new Error(j.error); e.status = j.status || 500; throw e; }
     return j;
   }
