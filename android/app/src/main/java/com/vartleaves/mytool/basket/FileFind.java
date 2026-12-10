@@ -37,10 +37,10 @@ final class FileFind {
 
     static final Pattern DOCWORDS = Pattern.compile("(?i)\\b(pdf|docx?|xlsx?|csv|excel|word|document|\\d+\\s*pages?|\\d+(\\.\\d+)?\\s*(kb|mb))\\b");
     /** does the pressed item look like a file (PDF / pages / kB…), even when its name has no ending */
-    static boolean looksLikeFile(AccessibilityNodeInfo source) { return source != null && DOCWORDS.matcher(textsOf(source, 5)).find(); }
+    static boolean looksLikeFile(AccessibilityNodeInfo source) { return source != null && (DOCWORDS.matcher(textsOf(source, 5)).find() || (source.getParent() != null && DOCWORDS.matcher(textsOf(source.getParent(), 5)).find())); }
     /** words of the pressed item that may be the file's title (WhatsApp often hides ".pdf") */
     static ArrayList<String> hints(AccessibilityNodeInfo source) {
-        return source == null ? new ArrayList<>() : hintsText(textsOf(source, 5));
+        if (source == null) return new ArrayList<>(); ArrayList<String> h = hintsText(textsOf(source, 5)); if (h.isEmpty() && source.getParent() != null) h = hintsText(textsOf(source.getParent(), 5)); return h;
     }
     static ArrayList<String> hintsText(String all) {
         ArrayList<String> out = new ArrayList<>();
@@ -146,8 +146,8 @@ final class FileFind {
     static void take(Context c, String name, ArrayList<String> hs) {
         if (!canRead()) { c.startActivity(new Intent(c, MainActivity.class).putExtra("askFiles", name == null ? "" : name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; }
         new Thread(() -> {
-            File f = name == null || name.isEmpty() ? null : find(name);
-            if (f == null) f = byHints(hs);
+            File f0 = name == null || name.isEmpty() ? null : find(name);
+            final File f = f0 != null ? f0 : byHints(hs);
             android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
             h.post(() -> {
                 if (f != null) {
