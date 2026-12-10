@@ -138,9 +138,18 @@ jobs:
             python3 .github/scripts/tap.py "a file"
             sleep 4
             adb shell uiautomator dump /sdcard/k.xml && adb shell cat /sdcard/k.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,90\}"' | head -20
+            python3 .github/scripts/tap.py "show roots"
+            python3 .github/scripts/tap.py "downloads"
             python3 .github/scripts/tap.py "a-invoice"
             sleep 15
             adb shell uiautomator dump /sdcard/r.xml && adb shell cat /sdcard/r.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -30
+            echo "=== OWNER'S WAY 2: name on the screen → pick the file up ==="
+            adb push study-demo/a-invoice.pdf "/sdcard/Download/Invoice WAP-953.pdf"
+            adb shell appops set com.vartleaves.mytool.basket MANAGE_EXTERNAL_STORAGE allow
+            adb shell am force-stop com.vartleaves.mytool.basket
+            adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --es demoFind "Invoice WAP-953.pdf • 1 page • PDF"
+            sleep 15
+            adb shell uiautomator dump /sdcard/f.xml && adb shell cat /sdcard/f.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -16
             adb logcat -d -s MTStudy:V | tail -30
             adb logcat -d -s AndroidRuntime:E | tail -40
       - uses: actions/upload-artifact@v4

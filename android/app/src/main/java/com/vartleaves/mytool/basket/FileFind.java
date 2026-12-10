@@ -1,0 +1,134 @@
+package com.vartleaves.mytool.basket;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.Settings;
+import android.util.Log;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import java.io.File;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** "This is a PDF — pick it up?": finds file names written on the screen (WhatsApp, WeChat, Files…) and the file itself on the phone.
+ *  Android does not let one app copy another app's file, so the name on the screen is used to find the same file in
+ *  Downloads / Documents / WhatsApp's folders (needs "All files access", given once by the owner). */
+final class FileFind {
+    private FileFind() { }
+
+    static final Pattern NAME = Pattern.compile("([\\p{L}\\p{N}_\\-()\\[\\].,&'+# ]{1,120}\\.(pdf|docx?|xlsx?|csv|jpe?g|png|webp|heic|txt|zip))(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE);
+
+    /** file names written in a piece of text */
+    static ArrayList<String> namesIn(CharSequence text) {
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        if (text == null) return new ArrayList<>();
+        Matcher m = NAME.matcher(text);
+        while (m.find() && out.size() < 4) { String n = m.group(1).trim(); if (n.length() >= 5 && !n.startsWith(".")) out.add(n); }
+        return new ArrayList<>(out);
+    }
+
+    /** file names on the screen: the long-pressed / selected item first, then anything else visible */
+    static ArrayList<String> namesOnScreen(AccessibilityNodeInfo source, AccessibilityNodeInfo root) {
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        if (source != null) out.addAll(namesIn(textsOf(source, 4)));
+        if (root != null && out.size() < 2) {
+            StringBuilder sel = new StringBuilder(), all = new StringBuilder();
+            walk(root, 0, sel, all);
+            out.addAll(namesIn(sel)); if (out.isEmpty()) out.addAll(namesIn(all));
+        }
+        ArrayList<String> l = new ArrayList<>(out); while (l.size() > 2) l.remove(l.size() - 1); return l;
+    }
+    private static String textsOf(AccessibilityNodeInfo n, int depth) {
+        StringBuilder sb = new StringBuilder(); collect(n, depth, sb); return sb.toString();
+    }
+    private static void collect(AccessibilityNodeInfo n, int depth, StringBuilder sb) {
+        if (n == null || depth < 0 || sb.length() > 4000) return;
+        if (n.getText() != null) sb.append(n.getText()).append('\n');
+        if (n.getContentDescription() != null) sb.append(n.getContentDescription()).append('\n');
+        for (int i = 0; i < n.getChildCount() && i < 40; i++) { try { collect(n.getChild(i), depth - 1, sb); } catch (Exception ignored) { } }
+    }
+    private static int seen;
+    private static void walk(AccessibilityNodeInfo n, int depth, StringBuilder sel, StringBuilder all) {
+        if (depth == 0) seen = 0;
+        if (n == null || depth > 25 || ++seen > 600 || all.length() > 20000) return;
+        String t = (n.getText() == null ? "" : n.getText().toString()) + "\n" + (n.getContentDescription() == null ? "" : n.getContentDescription().toString()) + "\n";
+        all.append(t);
+        if (n.isSelected() || n.isChecked() || n.isAccessibilityFocused()) sel.append(textsOf(n, 4));
+        for (int i = 0; i < n.getChildCount() && i < 80; i++) { try { walk(n.getChild(i), depth + 1, sel, all); } catch (Exception ignored) { } }
+    }
+
+    static boolean canRead() {
+        if (Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
+        return true;
+    }
+
+    /** where phones keep received and downloaded files */
+    static ArrayList<File> roots() {
+        File s = Environment.getExternalStorageDirectory(); ArrayList<File> r = new ArrayList<>();
+        String[] p = {"Download", "Documents",
+                "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents", "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images",
+                "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Documents", "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Images",
+                "WhatsApp/Media/WhatsApp Documents", "WhatsApp/Media/WhatsApp Images",
+                "Download/WeiXin", "Download/WeChat", "Pictures", "DCIM/Screenshots", "Pictures/Screenshots", "Telegram"};
+        for (String x : p) { File f = new File(s, x); if (f.isDirectory()) r.add(f); }
+        return r;
+    }
+
+    /** the newest file with this name (or "name (1).pdf" / "name-1.pdf" as apps rename copies) */
+    static File find(String name) {
+        if (name == null || name.isEmpty()) return null;
+        String want = name.toLowerCase(Locale.ROOT).trim();
+        int dot = want.lastIndexOf('.'); String base = dot > 0 ? want.substring(0, dot) : want, ext = dot > 0 ? want.substring(dot) : "";
+        File best = null; int looked = 0;
+        for (File root : roots()) {
+            ArrayDeque<File[]> q = new ArrayDeque<>(); q.add(new File[]{root}); ArrayDeque<Integer> dq = new ArrayDeque<>(); dq.add(0);
+            while (!q.isEmpty() && looked < 30000) {
+                File dir = q.poll()[0]; int d = dq.poll(); File[] fs = dir.listFiles(); if (fs == null) continue;
+                for (File f : fs) {
+                    looked++;
+                    if (f.isDirectory()) { if (d < 4 && !f.getName().startsWith(".")) { q.add(new File[]{f}); dq.add(d + 1); } continue; }
+                    String n = f.getName().toLowerCase(Locale.ROOT);
+                    boolean hit = n.equals(want) || (n.endsWith(ext) && n.startsWith(base) && n.substring(base.length(), n.length() - ext.length()).matches("\\s*[-_ ]?\\(?\\d{1,3}\\)?"));
+                    if (hit && (best == null || f.lastModified() > best.lastModified())) best = f;
+                }
+            }
+        }
+        Log.i("MTStudy", "find '" + name + "' → " + (best == null ? "not found" : best.getAbsolutePath()) + " (looked at " + looked + ")");
+        return best;
+    }
+
+    /** pick the file up and read it; tells plainly what is missing when it cannot */
+    static void take(Context c, String name) {
+        if (!canRead()) { c.startActivity(new Intent(c, MainActivity.class).putExtra("askFiles", name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; }
+        new Thread(() -> {
+            File f = find(name);
+            android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+            h.post(() -> {
+                if (f != null) {
+                    ArrayList<Uri> us = new ArrayList<>(); us.add(Uri.fromFile(f));
+                    c.startActivity(new Intent(c, StudyActivity.class).putParcelableArrayListExtra("uris", us).putExtra("pick", false).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } else {
+                    android.widget.Toast.makeText(c, "“" + name + "” is not saved on the phone yet. Open or download it once in the app (WhatsApp: tap it), then try again — or use Share → MY TOOL basket.", android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+        }).start();
+    }
+
+    /** one-time question: allow reading files (opens Android's own switch for this app) */
+    static void ask(android.app.Activity a, String name) {
+        new AlertDialog.Builder(a).setTitle("Allow MY TOOL Basket to pick up files")
+                .setMessage((name == null || name.isEmpty() ? "" : "To pick up “" + name + "”, ") + "MY TOOL Basket needs to look in Downloads and WhatsApp's folders for the file with that name.\n\nOn the next screen turn ON “Allow access to manage all files”, then come back. The app only opens a file when you tap it; nothing is sent by itself.")
+                .setPositiveButton("Open the switch", (d, w) -> {
+                    try { a.startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + a.getPackageName()))); }
+                    catch (Exception e) { try { a.startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); } catch (Exception ignored) { } }
+                }).setNegativeButton("Not now", null).show();
+    }
+}

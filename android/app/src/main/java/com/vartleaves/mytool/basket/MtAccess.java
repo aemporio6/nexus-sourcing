@@ -38,6 +38,13 @@ public class MtAccess extends AccessibilityService {
     @Override public boolean onUnbind(Intent i) { inst = null; hidePill(); hideTab(); return super.onUnbind(i); }
     @Override public void onDestroy() { inst = null; hidePill(); hideTab(); super.onDestroy(); }
     @Override public void onInterrupt() { }
+    /** file names on the screen right now (the pressed / selected item first) */
+    java.util.ArrayList<String> names = new java.util.ArrayList<>();
+    void look(AccessibilityEvent e) {
+        names = new java.util.ArrayList<>();
+        try { names.addAll(FileFind.namesIn(sel)); } catch (Exception ignored) { }
+        try { AccessibilityNodeInfo src = e == null ? null : e.getSource(); for (String n : FileFind.namesOnScreen(src, getRootInActiveWindow())) if (!names.contains(n) && names.size() < 2) names.add(n); } catch (Exception ignored) { }
+    }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         try {
@@ -54,11 +61,11 @@ public class MtAccess extends AccessibilityService {
                 if (full == null) { AccessibilityNodeInfo n = e.getSource(); if (n != null) full = n.getText(); }
                 if (full != null && a >= 0 && b > a && b <= full.length()) {
                     String s = full.subSequence(a, b).toString();
-                    if (s.trim().length() >= 2) { sel = s; showPill(); }
+                    if (s.trim().length() >= 2) { sel = s; look(e); showPill(); }
                 }
             } else if (t == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
                 /* a long press is how a message, a photo or a word gets picked in WhatsApp, WeChat, Gallery… */
-                sel = ""; showPill();
+                sel = ""; look(e); showPill();
             } else if (t == AccessibilityEvent.TYPE_VIEW_CLICKED) {
                 StringBuilder sb = new StringBuilder();
                 if (e.getContentDescription() != null) sb.append(e.getContentDescription()).append(' ');
@@ -66,7 +73,7 @@ public class MtAccess extends AccessibilityService {
                 List<CharSequence> tx = e.getText();
                 if (tx != null) for (CharSequence c : tx) if (c != null) sb.append(c).append(' ');
                 String l = sb.toString().trim().toLowerCase();
-                if (l.length() > 0 && l.length() <= 60 && (l.contains("copy") || l.contains("复制") || l.contains("拷贝"))) { sel = ""; showPill(); }
+                if (l.length() > 0 && l.length() <= 60 && (l.contains("copy") || l.contains("复制") || l.contains("拷贝"))) { sel = ""; look(e); showPill(); }
             }
         } catch (Exception ignored) { }
     }
@@ -87,7 +94,7 @@ public class MtAccess extends AccessibilityService {
         if (tab != null || wm == null) return;
         try {
             View v = new View(this); GradientDrawable bg = new GradientDrawable(); bg.setColor(0xCC1F4E79); float r = dp(8); bg.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r}); v.setBackground(bg);
-            v.setContentDescription("MY TOOL button"); v.setOnClickListener(x -> { sel = ""; showPill(); });
+            v.setContentDescription("MY TOOL button"); v.setOnClickListener(x -> { sel = ""; look(null); showPill(); });
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(dp(14), dp(72), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL; wm.addView(v, lp); tab = v;
         } catch (Exception ignored) { tab = null; }
@@ -96,8 +103,9 @@ public class MtAccess extends AccessibilityService {
 
     void showPill() {
         h.removeCallbacks(hide); hideTab();
+        if (pill != null) { try { wm.removeView(pill); } catch (Exception ignored) { } pill = null; }
         try {
-            if (pill == null) {
+            {
                 LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
                 GradientDrawable bg = new GradientDrawable(); bg.setColor(0xF01F4E79); float r = dp(16); bg.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r}); box.setBackground(bg);
                 TextView a = part("→ MY TOOL", true); a.setContentDescription("Send what is selected or copied to MY TOOL");
@@ -105,7 +113,13 @@ public class MtAccess extends AccessibilityService {
                 View line = new View(this); line.setBackgroundColor(0x55FFFFFF);
                 TextView b = part("This screen", false); b.setContentDescription("Send a picture of this screen to MY TOOL");
                 b.setOnClickListener(v -> { hidePill(); h.postDelayed(this::shoot, 350); });
-                TextView fl = part("📄 A file", false); fl.setContentDescription("Choose a file (PDF, Word, Excel, picture) for MY TOOL");
+                for (String nm : names) {
+                    String shown = nm.length() > 26 ? nm.substring(0, 12) + "…" + nm.substring(nm.length() - 12) : nm;
+                    TextView fn = part("📄 " + shown + " → MY TOOL", true); fn.setContentDescription("Pick up the file " + nm + " and read it");
+                    fn.setOnClickListener(v -> { hidePill(); FileFind.take(this, nm); });
+                    box.addView(fn); View ln = new View(this); ln.setBackgroundColor(0x55FFFFFF); box.addView(ln, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
+                }
+                TextView fl = part(names.isEmpty() ? "📄 A file" : "📄 Another file", false); fl.setContentDescription("Choose a file (PDF, Word, Excel, picture) for MY TOOL");
                 fl.setOnClickListener(v -> { hidePill(); try { startActivity(new Intent(this, StudyActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } });
                 View line2 = new View(this); line2.setBackgroundColor(0x55FFFFFF);
                 if (EdgeService.btnOn(this, "file")) { box.addView(fl); box.addView(line2, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)); }

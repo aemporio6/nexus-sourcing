@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
         head = text("", 24, true, INK); root.addView(head);
         Button fileBtn = new Button(this); fileBtn.setText("📄 A file → MY TOOL (PDF, Word, Excel, picture…)"); fileBtn.setAllCaps(false); fileBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         fileBtn.setOnClickListener(v -> startActivity(new Intent(this, StudyActivity.class))); root.addView(fileBtn, lp(10));
+        filesBtn = new Button(this); filesBtn.setAllCaps(false); filesBtn.setOnClickListener(v -> FileFind.ask(this, "")); root.addView(filesBtn, lp(4));
         root.addView(text("Share anything to “MY TOOL basket” from WhatsApp, WeChat, Gallery or Files — or select text and choose “MY TOOL basket”. It waits here until you send it. Nothing leaves the phone by itself.", 15, false, MUTED), lp(6));
 
         edgeState = text("", 16, true, INK); root.addView(edgeState, lp(18));
@@ -177,6 +178,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); handle(i); }
+    private Button filesBtn;
     private void handle(Intent i) {
         if (i != null && i.getBooleanExtra("send", false)) { i.removeExtra("send"); doSend(); }
         /* used by the build check: opens the panel with a made-up picture, so the panel is proven to open */
@@ -200,6 +202,9 @@ public class MainActivity extends Activity {
                 for (String t : new String[]{"PAYMENT RECEIPT", "Paid to Testco Hardware", "Amount 23,200.00 RMB", "For order 953"}) { cv.drawText(t, 40, y, pt); y += 80; }
                 java.io.File bf = new java.io.File(dd, "b-receipt.png"); try (java.io.FileOutputStream o = new java.io.FileOutputStream(bf)) { bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); } us.add(android.net.Uri.fromFile(bf)); }
             startActivity(new Intent(this, StudyActivity.class).putParcelableArrayListExtra("uris", us).putExtra("pick", false)); } catch (Exception ignored) { } }
+        if (i != null && i.getStringExtra("askFiles") != null) { String nm = i.getStringExtra("askFiles"); i.removeExtra("askFiles"); FileFind.ask(this, nm); }
+        /* used by the build check: the same steps as tapping "📄 <name> → MY TOOL" on the screen button */
+        if (i != null && i.getStringExtra("demoFind") != null) { String tx = i.getStringExtra("demoFind"); i.removeExtra("demoFind"); java.util.ArrayList<String> ns = FileFind.namesIn(tx); android.util.Log.i("MTStudy", "names in '" + tx + "' → " + ns); if (!ns.isEmpty()) FileFind.take(this, ns.get(0)); }
         if (i != null && i.getBooleanExtra("demoPill", false)) { i.removeExtra("demoPill"); if (MtAccess.inst != null) MtAccess.inst.showPill(); }
         if (i != null && i.getBooleanExtra("demoText", false)) { i.removeExtra("demoText"); startActivity(new Intent(this, PanelActivity.class).putExtra("text", "Tracking 1Z999AA10123456784")); }
     }
@@ -228,6 +233,7 @@ public class MainActivity extends Activity {
     }
 
     private void refresh() {
+        if (filesBtn != null) { boolean ok = FileFind.canRead(); filesBtn.setText(ok ? "Picking up files from WhatsApp / Downloads: ON ✓" : "Allow picking up files from WhatsApp / Downloads (once)"); filesBtn.setEnabled(!ok); }
         final int INK = 0xFF16202B, MUTED = 0xFF5B6673;
         boolean on = MtAccess.inst != null;
         try { String en = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES); if (en != null && en.contains(getPackageName() + "/")) on = true; } catch (Exception ignored) { }
