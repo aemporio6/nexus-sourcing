@@ -22,8 +22,9 @@ process.env.MT_URL=process.env.MT_URL||"http://localhost:8093/index.html?demo";c
  t("Not needed: kept on the order, the row goes, Next step no longer asks for inspection",r.flag===true&&!r.row&&!/inspection/i.test(r.next),r);
  /* the phone's brief: open orders, what is left, next step — kept on the phone party for the phone's link only */
  const pb=await pg.evaluate(async()=>{window.__BK_TEST=true;D.parties.push({code:"OTH-0950",id:"OTH-0950",name:"My phone",phoneHelper:true,type:"other",status:"active",upload:{h:"x",on:true,exp:"2099-01-01",orders:false,quiet:true}});
-  const r1=await bkBriefSave();const b=docOf("parties","OTH-0950").upload.brief;const r2=await bkBriefSave();return{r1,r2,n:b&&b.n,o:b&&b.orders.find(o=>o.k==="953"),owe:b&&b.owe,at:!!(b&&b.at)}});
+  const r1=await bkBriefSave();const b=docOf("parties","OTH-0950").upload.brief;const r2=await bkBriefSave();return{r1,r2,n:b&&b.n,o:b&&b.orders.find(o=>o.k==="953"),all:b&&b.orders,owe:b&&b.owe,at:!!(b&&b.at)}});
  t("phone brief: saved on the phone party with each open order's left-to-pay and next step",pb.r1===true&&pb.o&&/¥23,200\.00/.test(pb.o.left)&&pb.o.next.length>3&&/^£/.test(pb.owe)&&pb.at,pb);
+ t("phone brief: each order carries facts for matching a file (total, currency, left as a number, products)",pb.o&&pb.o.total>0&&pb.o.cur&&pb.o.leftN===23200&&pb.all.some(o=>o.skus&&o.skus.length)&&pb.all.some(o=>o.sup),{o:pb.o});
  t("phone brief: not saved again when nothing changed",pb.r2===false,pb);
  t("no page errors",!errs.length,errs);
  console.log(`\n${ok} passed, ${bad} failed`);await br.close();process.exit(bad?1:0)})();

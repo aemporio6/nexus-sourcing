@@ -84,7 +84,12 @@ chRegister({k:"basketapp",title:"Phone helper app (Android): MY TOOL Basket",hin
    open, only when something changed. */
 function bkBrief(){const cut=s=>String(s||"").slice(0,70);const open=live(D.purchases||[]).filter(p=>!p.historic&&!["closed","cancelled","draft"].includes(p.status)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,40);
  let oweG=0;const orders=open.map(p=>{let st={outstandingCur:0};try{st=poState(p)}catch(_){}const left=st.outstandingCur>1?fmt(st.outstandingCur,p.cur):"";try{if(st.outstandingCur>1)oweG+=toGbp(st.outstandingCur,p.cur,today())||0}catch(_){}
-  let nx="";try{nx=ofNextText(p).replace(/^Next:\s*/,"")}catch(_){}return{k:refNum(p),t:cut(refLine(p)),left,next:cut(nx)}});
+  let nx="";try{nx=ofNextText(p).replace(/^Next:\s*/,"")}catch(_){}const o={k:refNum(p),t:cut(refLine(p)),left,next:cut(nx)};
+  /* extra facts so the phone can match a file to this order with evidence (only numbers/codes/names already on the order) */
+  try{if(p.piNo)o.pi=String(p.piNo).slice(0,30);if(p.folderNo)o.folder=String(p.folderNo).slice(0,12);if(p.party){const n=pname(p.party);if(n)o.sup=cut(n)}
+   const sk=[...new Set((p.lines||[]).map(l=>l&&l.sku).filter(Boolean))].slice(0,12);if(sk.length)o.skus=sk;
+   const tt=poTotal(p);if(tt>0)o.total=Math.round(tt*100)/100;o.cur=p.cur||"RMB";if(st.outstandingCur>1)o.leftN=Math.round(st.outstandingCur*100)/100}catch(_){}
+  return o});
  return{orders,owe:oweG?fmt(oweG,"GBP"):"",n:orders.length}}
 function bkBriefSave(){try{if(!S.ready||!S.isOwner||(window.MYTOOL&&MYTOOL.demo&&!window.__BK_TEST))return false;const p=bkParty();if(!p||!p.upload||p.upload.on===false)return false;const b=bkBrief();const old=p.upload.brief||{};
  if(JSON.stringify({...old,at:0})===JSON.stringify({...b,at:0}))return false;b.at=nowIso();return updateDoc("parties",p.id,{upload:{...p.upload,brief:b}},"Phone brief refreshed",{derived:true,quiet:true,noUndo:true})}catch(e){console.warn("bkBrief",e);return false}}
