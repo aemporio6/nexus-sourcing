@@ -1,0 +1,25 @@
+// Screen tools: tool strip (top / bottom / zoom / magnifier / hide), wide-table scroll bar on top + floating one, arrange Home + menu.
+process.env.MT_URL=process.env.MT_URL||"http://localhost:8093/index.html?demo";const h=require("./imp/h.js");
+(async()=>{const {br,pg,errs}=await h.open();let ok=0,bad=0;const t=(n,c,x)=>{c?ok++:bad++;console.log((c?"PASS ":"FAIL ")+n+(c?"":" → "+String(JSON.stringify(x)).slice(0,600)))};
+ await pg.evaluate(()=>{S.isOwner=true;go("home")});await pg.waitForTimeout(600);
+ let R=await pg.evaluate(()=>({strip:!!document.getElementById("scrstrip"),btns:[...document.querySelectorAll("#scrstrip .scrbtns button")].map(b=>b.getAttribute("aria-label")||b.textContent)}));
+ t("every screen has the tool strip: top, page up/down, bottom, zoom, magnifier, arrange, hide",R.strip&&["To the top","Page up","Page down","To the bottom","Smaller","Bigger","Magnifier (point at text)","Arrange this screen","Hide the tools"].every(x=>R.btns.includes(x)),R);
+ await pg.click('[data-scr="zin"]');await pg.click('[data-scr="zin"]');R=await pg.evaluate(()=>({z:document.querySelector(".app").style.zoom,lab:document.getElementById("scrz").textContent,saved:scrCfg().zoom}));
+ t("A+ makes the screen bigger and remembers it (120%)",R.z==="1.2"&&R.lab==="120%"&&R.saved===1.2,R);await pg.click('[data-scr="z1"]');
+ t("100% puts it back",await pg.evaluate(()=>document.querySelector(".app").style.zoom===""));
+ await pg.click('[data-scr="mag"]');await pg.hover(".hdr h1");await pg.waitForTimeout(150);R=await pg.evaluate(()=>document.getElementById("scrmag")?.textContent||"");
+ t("magnifier shows the text under the pointer big",/Today|Home/.test(R),R);await pg.keyboard.press("Escape");t("Esc turns the magnifier off",await pg.evaluate(()=>!scrCfg().mag&&!document.getElementById("scrmag")));
+ await pg.click('[data-scr="hide"]');t("« hides the strip to a small tab",await pg.evaluate(()=>document.getElementById("scrstrip").classList.contains("away")));await pg.click('[data-scr="show"]');t("the tab brings it back",await pg.evaluate(()=>!document.getElementById("scrstrip").classList.contains("away")));
+ await pg.setViewportSize({width:700,height:500});await pg.evaluate(()=>{const w=document.createElement("div");w.className="dbwin";w.id="widet";w.innerHTML=`<div style="height:200px"></div><div class="tablewrap" style="max-width:600px;overflow-x:auto"><table style="width:2000px"><tbody>${Array.from({length:40},(_,i)=>`<tr><td>${i}</td></tr>`).join("")}</tbody></table></div>`;document.body.appendChild(w)});await pg.waitForTimeout(400);
+ R=await pg.evaluate(()=>{const w=document.querySelector("#widet .tablewrap");const top=w.previousElementSibling;top.scrollLeft=300;top.dispatchEvent(new Event("scroll"));return{top:!!top&&top.classList.contains("scrtop"),moved:w.scrollLeft,bot:getComputedStyle(document.getElementById("scrbot")||document.body).display}});
+ t("a wide table gets a scroll bar on top that moves it",R.top&&R.moved===300,R);t("and a floating bar at the bottom while its own bar is out of sight",R.bot==="block",R);
+ await pg.evaluate(()=>document.getElementById("widet").remove());await pg.setViewportSize({width:1280,height:900});
+ await pg.evaluate(()=>{go("home");scrArrange()});await pg.waitForTimeout(400);R=await pg.evaluate(()=>({home:document.querySelectorAll('#scrarr [data-kind="home"][data-sa="up"]').length,menu:document.querySelectorAll('#scrarr [data-kind="menu"][data-sa="up"]').length}));
+ t("Arrange lists Home's cards and the menu",R.home>=1&&R.menu>=5,R);
+ await pg.evaluate(()=>{const b=document.querySelectorAll('#scrarr [data-kind="menu"][data-sa="down"]')[0];b.click()});await pg.waitForTimeout(150);
+ await pg.evaluate(()=>{const c=document.querySelectorAll('#scrarr input[data-kind="menu"][data-sa="hide"]')[2];c.checked=false;c.dispatchEvent(new Event("change",{bubbles:true}))});await pg.evaluate(()=>document.querySelector('[data-sa="x"]').click());await pg.waitForTimeout(300);
+ R=await pg.evaluate(()=>{const c=scrCfg().menu;const hidden=Object.entries(c).filter(([k,o])=>o.hide).map(x=>x[0]);const btn=hidden[0]&&[...document.querySelectorAll("#rail .nmods > .nmod")].find(b=>scrMenuKey(b)===hidden[0]);return{hidden,disp:btn&&btn.style.display,moved:Object.values(c).some(o=>o.order!=null)}});
+ t("a menu item moved down and one hidden are kept and applied",R.moved&&R.hidden.length===1&&R.disp==="none",R);
+ await pg.evaluate(()=>{scrArrange();document.querySelector('[data-sa="reset"]').click()});await pg.waitForTimeout(300);t("Back to normal",await pg.evaluate(()=>!Object.keys(scrCfg().menu).length));
+ t("no page errors",!errs.length,errs);
+ console.log(`\n${ok} passed, ${bad} failed`);await br.close();process.exit(bad?1:0)})();
