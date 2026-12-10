@@ -151,6 +151,7 @@ jobs:
             sleep 15
             adb shell uiautomator dump /sdcard/f.xml && adb shell cat /sdcard/f.xml | tr '>' '>\n' | grep -o 'text="[^"]\{2,120\}"' | head -16
             echo "=== EDITOR: every kind of mark, stickers, stamp, undo/redo, rotate, mirror, resize, then a finger stroke and Done ==="
+            adb shell am force-stop com.vartleaves.mytool.basket
             adb shell am start -n com.vartleaves.mytool.basket/.MainActivity --ez demoEdit true
             sleep 6
             adb shell uiautomator dump /sdcard/e.xml && adb shell cat /sdcard/e.xml | tr '>' '>\n' | grep -o 'text="[^"]\{1,60\}"' | head -60
