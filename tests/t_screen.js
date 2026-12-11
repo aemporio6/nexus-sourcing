@@ -4,6 +4,8 @@ process.env.MT_URL=process.env.MT_URL||"http://localhost:8093/index.html?demo";c
  await pg.evaluate(()=>{S.isOwner=true;go("home")});await pg.waitForTimeout(600);
  let R=await pg.evaluate(()=>({strip:!!document.getElementById("scrstrip"),btns:[...document.querySelectorAll("#scrstrip .scrbtns button")].map(b=>b.getAttribute("aria-label")||b.textContent)}));
  t("every screen has the tool strip: top, page up/down, bottom, zoom, magnifier, arrange, hide",R.strip&&["To the top","Page up","Page down","To the bottom","Smaller","Bigger","Magnifier (point at text)","Arrange this screen","Hide the tools"].every(x=>R.btns.includes(x)),R);
+ t("it starts tucked away as a small tab (never covers a page's buttons)",await pg.evaluate(()=>document.getElementById("scrstrip").classList.contains("away")));
+ await pg.click('[data-scr="show"]');await pg.waitForTimeout(300);
  await pg.click('[data-scr="zin"]');await pg.click('[data-scr="zin"]');R=await pg.evaluate(()=>({z:document.querySelector(".app").style.zoom,lab:document.getElementById("scrz").textContent,saved:scrCfg().zoom}));
  t("A+ makes the screen bigger and remembers it (120%)",R.z==="1.2"&&R.lab==="120%"&&R.saved===1.2,R);await pg.click('[data-scr="z1"]');
  t("100% puts it back",await pg.evaluate(()=>document.querySelector(".app").style.zoom===""));
