@@ -9026,6 +9026,25 @@ chRegister({k:"documents",title:"Documents — every invoice, receipt and report
 
 /* Period is one dropdown (owner 11 Dec: no row of date buttons) */
 document.addEventListener("change",e=>{const t=e.target;if(!t.matches||!t.matches("[data-dc-period]"))return;const k=t.value;const r=k?dateRange(k):["",""];S.dc.from=r[0]||"";S.dc.to=k?(r[1]||""):"";dcDraw()});
+/* Documents as a module (owner 11 Dec 2026: "a proper module, not a form"): a tree on the left — suppliers / forwarders, kinds,
+   months, companies, each with its count; press one to see only those (press again or "All" to clear). The list stays in the
+   middle; Preview opens in a panel at the side on a wide screen (shell2.js). */
+(function(){try{const base=dcAllHtml;dcAllHtml=function(){const F=S.dc||{};const all=dbAllDocs();
+ const grp=(fn)=>{const m={};all.forEach(d=>{const k=fn(d);if(k)m[k]=(m[k]||0)+1});return Object.entries(m)};
+ const on=(key,v)=>Array.isArray(F[key])&&F[key].length===1&&F[key][0]===v;
+ const sec=(title,key,list,lab)=>list.length?`<div class="dct"><div class="dct-h">${esc(title)}${Array.isArray(F[key])?` <button type="button" class="lnk" data-dct="${key}" data-v="">All</button>`:""}</div>${list.map(([v,n])=>`<button type="button" class="dct-i ${on(key,v)?"on":""}" data-dct="${key}" data-v="${esc(v)}"><span>${esc(lab(v))}</span><b>${n}</b></button>`).join("")}</div>`:"";
+ const months=grp(d=>(d.date||"").slice(0,7)).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,14);const mOn=m=>F.from===m+"-01";
+ const tree=`<aside class="dctree" aria-label="Documents by …">
+ ${sec("Supplier / forwarder","party",grp(d=>d.party).sort((a,b)=>b[1]-a[1]).slice(0,40),v=>pname(v)||v)}
+ ${sec("Kind","kind",grp(d=>d.kind).sort((a,b)=>b[1]-a[1]),v=>dcKindName(v))}
+ ${sec("On","col",grp(d=>d.col).sort((a,b)=>b[1]-a[1]),v=>COL_LABEL[v]||v)}
+ ${sec("Company","company",grp(d=>d.company).sort((a,b)=>b[1]-a[1]),v=>((SET().companies||[]).find(c=>c.id===v)||{}).name||v)}
+ ${months.length?`<div class="dct"><div class="dct-h">Month${F.from?` <button type="button" class="lnk" data-dct="month" data-v="">All</button>`:""}</div>${months.map(([m,n])=>`<button type="button" class="dct-i ${mOn(m)?"on":""}" data-dct="month" data-v="${m}"><span>${esc(MONTHS[+m.slice(5,7)-1]+" "+m.slice(0,4))}</span><b>${n}</b></button>`).join("")}</div>`:""}</aside>`;
+ return`<div class="dcgrid">${tree}<div class="dcmain">${base()}</div></div>`};
+ document.addEventListener("click",e=>{const b=e.target.closest("[data-dct]");if(!b||!S.dc)return;const k=b.dataset.dct,v=b.dataset.v;
+  if(k==="month"){if(!v||S.dc.from===v+"-01"){S.dc.from="";S.dc.to=""}else{const[y,m]=v.split("-").map(Number);S.dc.from=v+"-01";S.dc.to=`${v}-${String(new Date(y,m,0).getDate()).padStart(2,"0")}`}}
+  else{if(!v||(Array.isArray(S.dc[k])&&S.dc[k].length===1&&S.dc[k][0]===v))S.dc[k]=null;else S.dc[k]=[v]}dcDraw()});
+ const st=document.createElement("style");st.textContent=`.dcgrid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start}.dctree{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:8px}.dct{margin:4px 0 10px}.dct-h{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:6px 8px;display:flex;justify-content:space-between}.dct-i{display:flex;justify-content:space-between;gap:8px;width:100%;border:0;background:none;padding:6px 8px;border-radius:8px;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;color:var(--fg)}.dct-i:hover{background:var(--hover)}.dct-i.on{background:var(--acc);color:#fff}.dct-i b{font-weight:500;color:inherit;opacity:.75}@media(max-width:900px){.dcgrid{grid-template-columns:1fr}.dctree{position:static;max-height:none}}`;document.head.appendChild(st)}catch(e){console.warn("docs tree",e)}})();
 
 /* ---------- One receipt, several bills (owner, 25 Nov 2026) ----------
    A bank receipt is often ONE transfer that pays several things — e.g. ¥50,000 = ¥5,000 plunger + ¥1,500 inspection + the rest
@@ -11547,6 +11566,127 @@ const SF_CSS=`.sftabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px soli
 .sfset{display:grid;gap:10px}.sfset input[type=number]{width:80px;margin:0 6px}.sffil{margin-bottom:10px}`;
 (function(){try{if(!document.getElementById("sfcss")){const s=document.createElement("style");s.id="sfcss";s.textContent=SF_CSS;document.head.appendChild(s)}}catch(_){}})();
 
+/* ---------- Roles & rights — one page for who can do what (owner 11 Dec 2026, modelled on MoreOrderz › Permissions) ----------
+   Tabs: People (everyone, open one → their own page) · Who can do what (people × modules: See / Create / Change / Delete,
+   press a cell → that person's page) · Every function (each of the ~150 things in + Create, one by one, on / off per person)
+   · Screens (single tabs of a module, e.g. Stock Flow › Value, per person) · Why? (pick a person and a thing → the chain that
+   decides it, in plain words) · Requests (people waiting for access).
+   Saved on the person (users[i].funcs{key:false}, users[i].screens{"page:tab":false}). Functions and screens are what the
+   person's screen offers; the DATA rules (modules, fields, companies, departments, dates) stay enforced by the gateway as before.
+   The Owner accounts are never limited. */
+if(!PAGES.includes("access2"))PAGES.push("access2");PAGE_TITLE.access2="Roles & rights";
+VIEWS=(function(o){return function(){return{...o(),access2:vAccess2}}})(VIEWS);
+/* every screen (tab) a person can be kept away from — modules add theirs here */
+const AX_SCREENS={flow:{label:"Stock Flow",tabs:()=>typeof SF_TABS!=="undefined"?SF_TABS:[]}};
+const axLc=x=>String(x||"").trim().toLowerCase();
+const axUsers=()=>(SET().users||[]).map((u,i)=>({u,i})).filter(x=>x.u&&(x.u.uid||x.u.name));
+const axMe=()=>(SET().users||[]).find(u=>u.uid&&axLc(u.uid)===axLc(uid));
+const axIsOwnerAcc=()=>{try{return(window.MYTOOL?.cfg?.admins||[]).map(axLc).includes(axLc(uid))}catch(_){return false}};
+/* may THIS signed-in person use a Create entry / see a tab? (Owner accounts: always) */
+function axFunc(key){if(axIsOwnerAcc())return true;const me=axMe();return!(me&&me.funcs&&me.funcs[key]===false)}
+function axScreen(page,tab){if(axIsOwnerAcc())return true;const me=axMe();return!(me&&me.screens&&me.screens[page+":"+tab]===false)}
+const AX_CH_ORIG=chItems;
+(function(){try{chItems=function(){return AX_CH_ORIG.apply(this,arguments).filter(it=>axFunc(it.key))}}catch(_){}
+ try{sfTabs=function(cur){const keep=SF_TABS.filter(([k])=>axScreen("flow",k));return`<div class="sftabs" role="tablist">${keep.map(([k,l])=>`<button type="button" role="tab" class="sftab ${cur===k?"on":""}" aria-selected="${cur===k}" data-sf="tab" data-v="${k}">${l}</button>`).join("")}</div>`}}catch(_){}
+ try{const o=vFlow;vFlow=function(v){const f=F("flow");if(f.tab&&!axScreen("flow",f.tab)){S.f.flow={...f,tab:"overview"}}return o(v)};VIEWS=(function(o2){return function(){return{...o2(),flow:vFlow}}})(VIEWS)}catch(_){}})();
+
+const AX_TABS=[["people","People"],["matrix","Who can do what"],["funcs","Every function"],["screens","Screens"],["why","Why?"],["req","Requests"]];
+function vAccess2(v){const f=F("access2");const tab=f.tab||"people";const own=S.isOwner;
+ if(!own){v.innerHTML=`${crumb([["Home","home"],["Roles & rights"]])}<div class="card empty">Only the Owner sees and changes who can do what.</div>`;return}
+ const us=axUsers();const on=us.filter(x=>x.u.active!==false).length;
+ v.innerHTML=`${crumb([["Home","home"],["Settings","setup"],["Roles & rights"]])}<div class="hdr"><div><h1>Roles & rights</h1><p class="sub">Who can see and do what — every module, screen, function and field, per person. Data rules are enforced by the data gateway; the Owner accounts are never limited.</p></div><div class="acts"><button type="button" class="btn pri" data-ax="invite">＋ Invite a person</button></div></div>
+ <div class="sfkpi">${sfKpi("People",us.length,on+" switched on","ok")}${sfKpi("Roles in use",new Set(us.flatMap(x=>userRoles(x.u))).size,"several per person add up","info")}${sfKpi("Functions",chItemsAll().length,"each can be switched off per person","mute")}${sfKpi("Waiting",typeof arPending==="function"?(arPending()||[]).length:0,"access requests","warn")}</div>
+ <div class="sftabs" role="tablist">${AX_TABS.map(([k,l])=>`<button type="button" role="tab" class="sftab ${tab===k?"on":""}" aria-selected="${tab===k}" data-ax="tab" data-v="${k}">${l}</button>`).join("")}</div>
+ <div>${({people:axPeople,matrix:axMatrix,funcs:axFuncs,screens:axScreens,why:axWhy,req:axReq}[tab]||axPeople)()}</div>`}
+function chItemsAll(){try{return AX_CH_ORIG()}catch(_){return[]}}
+function axPeople(){const f=F("access2");const q=norm(f.q||"");const list=axUsers().filter(x=>!q||norm([x.u.name,x.u.uid,ppRoleNames(x.u)].join(" ")).includes(q));
+ return`<div class="filters"><input data-f="q" type="search" placeholder="Search a person, email or role…" value="${esc(f.q||"")}" aria-label="Search people"></div><div class="card"><div class="tbl"><table><tr><th>Person</th><th>Roles</th><th>Companies</th><th>State</th><th>Last used</th><th class="n">Functions off</th><th></th></tr>
+ ${list.map(({u,i})=>{const st=ppState(u);const off=Object.values(u.funcs||{}).filter(x=>x===false).length+Object.values(u.screens||{}).filter(x=>x===false).length;const last=ppLast(u);return`<tr><td><b>${esc(u.name||u.uid)}</b><br><small>${esc(u.uid||"no email — cannot sign in")}</small></td><td>${esc(ppRoleNames(u))}</td><td>${esc(ppCoTxt(u))}</td><td><span class="pill p-${st[1]==="ok"?"ok":st[1]==="warn"?"warn":"bad"}">${esc(st[0])}</span></td><td>${last?fmtD(last.slice(0,10)):"—"}</td><td class="n">${off||"·"}</td><td><button type="button" class="btn sm pri" data-ax="open" data-i="${i}">Open</button> <button type="button" class="btn sm" data-ax="go" data-tab="why" data-i="${i}">Why?</button></td></tr>`}).join("")||`<tr><td colspan="7" class="empty">Nobody matches.</td></tr>`}</table></div></div>`}
+function axMatrix(){const us=axUsers().filter(x=>x.u.active!==false);const ic={see:"👁",create:"＋",edit:"✎",del:"🗑"};
+ return`<div class="card"><div class="card-h"><h2>Who can do what</h2><span class="status">👁 see · ＋ create · ✎ change · 🗑 delete — grey = not allowed · press a cell to change it on the person's page</span></div><div class="tbl axmx"><table><tr><th>Person</th>${A3_AREAS.map(([c,l])=>`<th>${esc(l)}</th>`).join("")}</tr>
+ ${us.map(({u,i})=>{const m=ppM(u);return`<tr><td><b>${esc(u.name||u.uid)}</b><br><small>${esc(ppRoleNames(u))}</small></td>${A3_AREAS.map(([c])=>{const x=m[c]||{};return`<td class="axc ${x.see?"":"off"}" data-ax="open" data-i="${i}" title="${esc(u.name||"")} — ${esc(c)}">${["see","create","edit","del"].map(k=>`<span class="${(k==="see"?x.see:x[k])?"y":"n"}">${ic[k]}</span>`).join("")}</td>`}).join("")}</tr>`}).join("")}</table></div><p class="sflegend">The Owner accounts can do everything and are not listed as limited. Fields (single columns) and companies: on each person's page.</p></div>`}
+function axPickPerson(f,key){const us=axUsers();const sel=f.i!=null&&f.i!==""?+f.i:(us[0]||{}).i;return`<label class="axpick">Person <select data-ax-pick="${key}" data-fixed="the people of MY TOOL" aria-label="Person">${us.map(({u,i})=>`<option value="${i}" ${i===sel?"selected":""}>${esc(u.name||u.uid)} · ${esc(ppRoleNames(u))}</option>`).join("")}</select></label>`}
+function axFuncs(){const f=F("access2");const us=axUsers();if(!us.length)return`<div class="card empty">No people yet.</div>`;const i=f.i!=null&&f.i!==""?+f.i:us[0].i;const u=(SET().users||[])[i]||{};const q=norm(f.q||"");
+ const items=chItemsAll().filter(it=>!q||it.words&&it.words.includes(q)||norm(it.title).includes(q));const by={};items.forEach(it=>{const d=(typeof coSection==="function"?coSection(it):it.dept)||"Other";(by[d]=by[d]||[]).push(it)});
+ const off=Object.values(u.funcs||{}).filter(x=>x===false).length;
+ return`<div class="filters">${axPickPerson(f,"funcs")}<input data-f="q" type="search" placeholder="Search a function (e.g. payment, transfer, labels)…" value="${esc(f.q||"")}" aria-label="Search functions"><span class="status">${off} of ${chItemsAll().length} switched off for ${esc(u.name||u.uid||"")}</span></div>
+ <div class="card"><div class="card-h"><h2>Every function, one by one</h2><span class="status">what this person finds in + Create, the menu and search — off = not offered to them</span><button type="button" class="btn sm" data-ax="allf" data-v="on">All on</button><button type="button" class="btn sm" data-ax="allf" data-v="off">All off</button></div>
+ ${Object.entries(by).map(([d,list])=>`<details class="axgrp" open><summary><b>${esc(d)}</b> <small>${list.filter(it=>!(u.funcs&&u.funcs[it.key]===false)).length}/${list.length} on</small> <button type="button" class="btn sm" data-ax="grpf" data-g="${esc(d)}" data-v="on">On</button><button type="button" class="btn sm" data-ax="grpf" data-g="${esc(d)}" data-v="off">Off</button></summary><div class="axfl">${list.map(it=>`<label class="axf"><input type="checkbox" data-ax-func="${esc(it.key)}" ${u.funcs&&u.funcs[it.key]===false?"":"checked"}> ${esc(it.title)}</label>`).join("")}</div></details>`).join("")}</div>`}
+function axScreens(){const f=F("access2");const us=axUsers();if(!us.length)return`<div class="card empty">No people yet.</div>`;const i=f.i!=null&&f.i!==""?+f.i:us[0].i;const u=(SET().users||[])[i]||{};
+ return`<div class="filters">${axPickPerson(f,"screens")}</div>${Object.entries(AX_SCREENS).map(([pg,x])=>`<div class="card"><div class="card-h"><h2>${esc(x.label)}</h2><span class="status">tabs of this page — off = the tab is not shown to ${esc(u.name||"")}</span></div><div class="axfl">${x.tabs().map(([k,l])=>`<label class="axf"><input type="checkbox" data-ax-scr="${esc(pg+":"+k)}" ${u.screens&&u.screens[pg+":"+k]===false?"":"checked"} ${k==="overview"?"disabled title=\"The first tab always shows\"":""}> ${esc(l)}</label>`).join("")}</div></div>`).join("")}
+ <div class="card"><div class="card-h"><h2>Modules, fields and companies</h2></div><p>Whole modules (See / Create / Change / Delete), single columns (Hidden / View only) and companies are on the person's own page — they are enforced by the data gateway.</p><button type="button" class="btn pri" data-ax="open" data-i="${i}">Open ${esc(u.name||"")}'s page</button></div>`}
+/* the chain that decides one thing, in plain words */
+function axWhy(){const f=F("access2");const us=axUsers();if(!us.length)return`<div class="card empty">No people yet.</div>`;const i=f.i!=null&&f.i!==""?+f.i:us[0].i;const u=(SET().users||[])[i]||{};const col=f.col||A3_AREAS[0][0];const act=f.act||"see";
+ const lines=[];const ok=(y,t)=>lines.push([y,t]);const owner=(window.MYTOOL?.cfg?.admins||[]).map(axLc).includes(axLc(u.uid))||userRoles(u).includes("owner");
+ if(owner)ok(true,"This is an Owner account — it can do everything (never limited).");else{
+  const st=ppState(u);ok(u.active!==false,u.active===false?"The person is switched off.":"The person is switched on.");if(u.until&&u.until<today())ok(false,`Access ended on ${fmtD(u.until)} (Until date).`);if(u.from&&u.from>today())ok(false,`Access starts on ${fmtD(u.from)} (From date).`);
+  ok(true,`Roles: ${ppRoleNames(u)} — their ticks add up.`);
+  const ar=a3Area(col,u);ok(ar!=="hide",`Module "${(A3_AREAS.find(a=>a[0]===col)||[])[1]}" for this person: ${ar==="hide"?"Hidden":ar==="view"?"View only":"Edit"}.`);
+  if(act!=="see"){const g={create:"create",edit:"edit",del:"deleteAny"}[act];const rp=userPerm(u,g);ok(rp,`Role tick "${(R2_PERMS.find(p=>p[0]===g)||[])[1]||g}": ${rp?"yes":"no"}.`);const sw=!(u.acts&&u.acts[col]&&u.acts[col][act]===false);ok(sw,`Switch for this module on the person's page: ${sw?"on":"off"}.`);if(ar==="view")ok(false,"View only means nothing can be created, changed or deleted here.")}
+  ok(true,`Companies: ${ppCoTxt(u)} — records of other companies are not even sent to this person.`)}
+ const m=owner?{see:true,create:true,edit:true,del:true}:(ppM(u)[col]||{});const res=act==="see"?m.see:m[act];
+ return`<div class="filters">${axPickPerson(f,"why")}<label>Module <select data-ax-why="col" data-fixed="modules" aria-label="Module">${A3_AREAS.map(([c,l])=>`<option value="${c}" ${c===col?"selected":""}>${esc(l)}</option>`).join("")}</select></label><label>Can they… <select data-ax-why="act" data-fixed="actions" aria-label="Action">${[["see","see it"],["create","create"],["edit","change"],["del","delete"]].map(([k,l])=>`<option value="${k}" ${k===act?"selected":""}>${l}</option>`).join("")}</select></label></div>
+ <div class="card"><div class="card-h"><h2>${res?"✓ Yes":"✕ No"} — ${esc(u.name||u.uid)} ${res?"can":"cannot"} ${esc({see:"see",create:"create in",edit:"change",del:"delete in"}[act])} ${esc((A3_AREAS.find(a=>a[0]===col)||[])[1]||col)}</h2></div><ol class="axwhy">${lines.map(([y,t])=>`<li class="${y?"y":"n"}">${y?"✓":"✕"} ${esc(t)}</li>`).join("")}</ol>${owner?"":`<button type="button" class="btn pri" data-ax="open" data-i="${i}">Change it on ${esc(u.name||"")}'s page</button>`}</div>`}
+function axReq(){try{if(typeof arHtml==="function"){setTimeout(()=>{try{arLoad&&arLoad(true)}catch(_){}},10);return`<div class="card">${arHtml()}</div>`}}catch(_){}return`<div class="card empty">No requests.</div>`}
+async function axSetUser(i,patch,label){const us=(SET().users||[]).slice();if(!us[i])return;us[i]={...us[i],...patch};await setupPatch(["users"],us,label);render()}
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-ax]");if(!b||S.view?.k!=="access2")return;const a=b.dataset.ax;const f=F("access2");
+ if(a==="tab"){S.f.access2={...f,tab:b.dataset.v};return go("access2",{},{force:true})}
+ if(a==="go"){S.f.access2={...f,tab:b.dataset.tab,i:b.dataset.i};return go("access2",{},{force:true})}
+ if(a==="open"){try{ppOpen(+b.dataset.i)}catch(err){toast("Could not open: "+err.message)}return}
+ if(a==="invite"){try{chRun("x:invite")}catch(_){}return}
+ const us=axUsers();const i=f.i!=null&&f.i!==""?+f.i:(us[0]||{}).i;const u=(SET().users||[])[i];if(!u)return;
+ if(a==="allf"){const funcs={};if(b.dataset.v==="off")chItemsAll().forEach(it=>funcs[it.key]=false);return axSetUser(i,{funcs},`${u.name||u.uid}: every function ${b.dataset.v}`)}
+ if(a==="grpf"){e.preventDefault();const g=b.dataset.g;const funcs={...(u.funcs||{})};chItemsAll().filter(it=>((typeof coSection==="function"?coSection(it):it.dept)||"Other")===g).forEach(it=>{if(b.dataset.v==="off")funcs[it.key]=false;else delete funcs[it.key]});return axSetUser(i,{funcs},`${u.name||u.uid}: ${g} functions ${b.dataset.v}`)}});
+document.addEventListener("change",async e=>{if(S.view?.k!=="access2")return;const t=e.target;const f=F("access2");
+ if(t.matches("[data-ax-pick]")){S.f.access2={...f,i:t.value};return go("access2",{},{force:true})}
+ if(t.matches("[data-ax-why]")){S.f.access2={...f,[t.dataset.axWhy]:t.value};return go("access2",{},{force:true})}
+ const us=axUsers();const i=f.i!=null&&f.i!==""?+f.i:(us[0]||{}).i;const u=(SET().users||[])[i];if(!u)return;
+ if(t.matches("[data-ax-func]")){const funcs={...(u.funcs||{})};if(t.checked)delete funcs[t.dataset.axFunc];else funcs[t.dataset.axFunc]=false;const it=chItemsAll().find(x=>x.key===t.dataset.axFunc);return axSetUser(i,{funcs},`${u.name||u.uid}: "${it?it.title:t.dataset.axFunc}" ${t.checked?"on":"off"}`)}
+ if(t.matches("[data-ax-scr]")){const screens={...(u.screens||{})};if(t.checked)delete screens[t.dataset.axScr];else screens[t.dataset.axScr]=false;return axSetUser(i,{screens},`${u.name||u.uid}: screen ${t.dataset.axScr} ${t.checked?"on":"off"}`)}});
+/* menu + Create */
+(function(){try{const m=NAV_MODULES.find(x=>x.k==="setup")||NAV_MODULES.find(x=>/setting/i.test(x.l));if(m&&!m.items.some(x=>x[1]==="access2"))m.items.splice(1,0,["Roles & rights","access2"]);NAV_OF_PAGE.access2=m?m.k:"setup"}catch(_){}})();
+chRegister({k:"access2",title:"Roles & rights — who can do what (people, modules, functions, screens, why)",hint:"one page for every permission",page:"setup",words:"roles rights permissions access people who can see do functions screens why view",when:()=>S.isOwner,run:()=>{S.f.access2={tab:"people"};go("access2",{},{force:true})}});
+(function(){try{const st=document.createElement("style");st.textContent=`.axmx td.axc{cursor:pointer;white-space:nowrap}.axmx td.axc span{display:inline-block;width:20px;text-align:center}.axmx td.axc span.n{opacity:.18;filter:grayscale(1)}.axmx td.axc.off{background:var(--soft)}.axmx td.axc:hover{background:var(--hover)}
+.axgrp{border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:6px 12px}.axgrp summary{cursor:pointer;display:flex;gap:8px;align-items:center}.axgrp summary small{color:var(--muted)}.axfl{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:4px 14px;padding:8px 0}.axf{display:flex;gap:8px;align-items:flex-start;font-size:14px}.axpick select{min-width:260px}
+.axwhy{list-style:none;padding:0;margin:8px 0}.axwhy li{padding:6px 10px;border-radius:8px;margin:4px 0}.axwhy li.y{background:var(--ok-bg)}.axwhy li.n{background:var(--bad-bg);color:var(--bad);font-weight:600}`;document.head.appendChild(st)}catch(_){}})();
+
+/* ---------- Settings centre (owner 11 Dec 2026: "Setup should have every button in its place, like real software") ----------
+   The Setup page keeps every part it had (same tabs, same functions) but is laid out as a settings centre:
+   - a column on the left with the parts in groups (Company · Stock & places · Lists & forms · Money · People · System),
+     each with how many items it holds, plus the settings that live on their own pages (Roles & rights, Places & shops,
+     Rules, Ledger mode, Phone app, Look);
+   - one search at the top that looks through every setting (dropdown values, companies, banks, places, shops, people,
+     number patterns) and opens the part where it is, with the item highlighted. */
+/* create: no entry of its own — it is the Setup page's layout */
+const S2_GROUPS=[["Company",["companies","banks","emails"]],["Stock & places",["locations",{t:"Places & shops (Stock Flow)",run:()=>sfGo({tab:"setup"})}]],["Lists & forms",["lists","forms","numbering","aliases","legacy"]],["Money",["rates",{t:"Rules (Off / Warn / Stop)",run:()=>chRun("x:rules")},{t:"Ledger mode",run:()=>chRun("x:ledger")}]],["People",["users",{t:"Roles & rights",run:()=>{S.f.access2={tab:"people"};go("access2",{},{force:true})}}]],["System",["backup",{t:"Phone app",run:()=>chRun("x:basketapp")},{t:"Look (light / dark)",run:()=>chRun("x:look")}]]];
+function s2Count(k){try{const s=SET();return{companies:(s.companies||[]).length,banks:(s.banks||[]).length,emails:(s.emails||[]).length,locations:(s.locations||[]).length,lists:Object.keys(s.lists||{}).length,users:(s.users||[]).length,aliases:Object.keys(s.skuAliases||{}).length}[k]}catch(_){return null}}
+/* every setting as a searchable line: [part, label, detail] */
+function s2Index(){const s=SET();const out=[];const add=(tab,l,d)=>l&&out.push([tab,String(l),String(d||"")]);
+ (s.companies||[]).forEach(c=>add("companies",c.name,[c.companyNo,c.country,(c.aliases||[]).join(" ")].join(" ")));
+ (s.banks||[]).forEach(b=>add("banks",b.name||b.label,[b.cur,b.company].join(" ")));
+ (s.emails||[]).forEach(e=>add("emails",e.email||e.name,e.use||""));
+ (s.locations||[]).forEach(l=>add("locations",l.name,[l.id,l.kind,l.country].join(" ")));
+ Object.entries(s.lists||{}).forEach(([k,def])=>{const it=(def&&def.items)||[];add("lists",def.label||k,"Dropdown list");it.forEach(i=>add("lists",i.label||i.id,`in "${def.label||k}"`))});
+ (s.users||[]).forEach(u=>add("users",u.name||u.uid,[u.uid,(u.roles||[u.role]).join(" ")].join(" ")));
+ Object.keys(s.numbering||{}).forEach(k=>add("numbering",k,JSON.stringify(s.numbering[k]).slice(0,60)));
+ (s.shops||[]).forEach(x=>out.push(["@shops",x.name,"Shop (Stock Flow › Places & shops)"]));
+ return out}
+(function(){try{const base=vSetup;vSetup=function(v){base(v);try{if(!can("setup"))return;const nav=v.querySelector(".setup-nav");const body=v.querySelector("#setupbody");if(!nav||!body)return;const tab=S.setupTab;const lab=Object.fromEntries(SETUP_TABS);
+  const aside=document.createElement("aside");aside.className="s2nav";aside.setAttribute("aria-label","Settings parts");
+  aside.innerHTML=S2_GROUPS.map(([g,items])=>`<div class="s2g"><div class="s2gh">${esc(g)}</div>${items.map(x=>typeof x==="string"?(lab[x]?`<button type="button" class="s2i ${tab===x?"on":""}" data-setup="${x}" aria-pressed="${tab===x}"><span>${esc(lab[x])}</span>${s2Count(x)!=null?`<b>${s2Count(x)}</b>`:""}</button>`:""):`<button type="button" class="s2i s2x" data-scrun="${esc(x.t)}"><span>${esc(x.t)}</span><b>›</b></button>`).join("")}</div>`).join("")+(SETUP_TABS.filter(([k])=>!S2_GROUPS.some(([,it])=>it.includes(k))).map(([k,l])=>`<button type="button" class="s2i ${tab===k?"on":""}" data-setup="${k}"><span>${esc(l)}</span></button>`).join(""));
+  const grid=document.createElement("div");grid.className="s2grid";nav.replaceWith(grid);grid.appendChild(aside);const right=document.createElement("div");right.className="s2main";grid.appendChild(right);
+  const sh=document.createElement("div");sh.className="s2search";sh.innerHTML=`<input type="search" id="s2q" placeholder="Search every setting — a list value, company, bank, place, shop, person…" aria-label="Search settings" value="${esc(S.s2q||"")}"><div id="s2res" class="s2res" role="listbox"></div>`;right.appendChild(sh);
+  const head=document.createElement("h2");head.className="s2title";head.textContent=lab[tab]||"";right.appendChild(head);right.appendChild(body);
+  const inp=sh.querySelector("#s2q");const draw=()=>{const q=norm(inp.value||"");S.s2q=inp.value;const r=sh.querySelector("#s2res");if(q.length<2){r.innerHTML="";return}const hits=s2Index().filter(x=>norm(x[1]+" "+x[2]).includes(q)).slice(0,25);r.innerHTML=hits.length?hits.map(([t,l,d])=>`<button type="button" class="s2hit" data-scgo="${esc(t)}" data-scl="${esc(l)}"><b>${esc(l)}</b><span>${esc(t==="@shops"?"Places & shops":lab[t]||t)}${d?" · "+esc(d.slice(0,70)):""}</span></button>`).join(""):`<div class="status">Nothing in the settings matches “${esc(inp.value)}”.</div>`};
+  inp.addEventListener("input",draw);if(S.s2q)draw();
+  if(S.s2hl){const want=S.s2hl;S.s2hl=null;setTimeout(()=>{const el=[...body.querySelectorAll("input,td,b,span,.litem")].find(x=>(x.value||x.textContent||"").trim()===want);const tgt=el&&(el.closest(".litem,tr")||el);if(tgt){tgt.classList.add("s2hl");tgt.scrollIntoView({block:"center",behavior:"smooth"});setTimeout(()=>tgt.classList.remove("s2hl"),2600)}},80)}
+ }catch(e){console.warn("setup2",e)}};VIEWS=(function(o){return function(){return{...o(),setup:vSetup}}})(VIEWS)}catch(e){console.warn("setup2",e)}})();
+window.addEventListener("click",e=>{if(!e.target.closest)return;const r=e.target.closest("[data-scrun]");if(r){e.stopPropagation();const it=S2_GROUPS.flatMap(g=>g[1]).find(x=>typeof x!=="string"&&x.t===r.dataset.scrun);if(it)it.run();return}
+ const g=e.target.closest("[data-scgo]");if(g){e.stopPropagation();const t=g.dataset.scgo;if(t==="@shops"){sfGo({tab:"setup"});return}S.setupTab=t;S.s2hl=g.dataset.scl;S.s2q="";go("setup",{},{force:true})}},true);
+(function(){try{const st=document.createElement("style");st.textContent=`.s2grid{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start;margin-top:8px}.s2nav{position:sticky;top:76px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:8px;max-height:calc(100vh - 96px);overflow:auto}.s2g{margin:2px 0 10px}.s2gh{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:6px 10px}.s2i{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:0;background:none;padding:8px 10px;border-radius:9px;font:inherit;font-size:14px;text-align:left;cursor:pointer;color:var(--fg)}.s2i:hover{background:var(--hover)}.s2i.on{background:var(--acc);color:#fff}.s2i b{font-weight:500;opacity:.7}.s2x span{color:var(--acc)}.s2i.on span{color:#fff}
+.s2search{position:relative;margin-bottom:10px}.s2search input{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font:inherit}.s2res{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.12);max-height:360px;overflow:auto}.s2res:empty{display:none}.s2hit{display:flex;flex-direction:column;align-items:flex-start;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 12px;font:inherit;text-align:left;cursor:pointer}.s2hit:hover{background:var(--hover)}.s2hit span{color:var(--muted);font-size:12.5px}.s2title{margin:6px 0 10px;font-size:20px}.s2hl{outline:3px solid var(--warn);outline-offset:2px;border-radius:6px}
+@media(max-width:900px){.s2grid{grid-template-columns:1fr}.s2nav{position:static;max-height:none}}`;document.head.appendChild(st)}catch(_){}})();
+
 /* ---------- The filter engine (11 Dec 2026) — one centre for every filter on every screen ----------
    Owner: "filters must come from an engine behind them, on every screen, every field, every dropdown with all its options,
    All / None / New / Some / Partial already there, so we never have to think".
@@ -11761,6 +11901,62 @@ render=(function(orig){return function(){const r=orig.apply(this,arguments);try{
 @media print{.scrstrip,.scrbot,.scrtop,.scrmag{display:none!important}}@media (max-width:640px){.scrstrip{top:auto;bottom:84px;transform:none}.scrstrip.away{transform:translateX(calc(100% - 18px))}}`;document.head.appendChild(st)})();
 chRegister({k:"screen",title:"Arrange this screen · zoom · magnifier",hint:"Move or hide Home cards and menu items; bigger / smaller; point-to-read magnifier",page:"setup",words:"arrange layout customise customize screen zoom bigger smaller magnifier magnify font size hide menu order",when:()=>true,run:()=>scrArrange()});
 
+/* ---------- Shell 2.0: every module opens as a full page, not a pop-up (owner 11 Dec 2026) ----------
+   Owner: "it looks like small forms, not software". Documents, People & Access, Inbox, Ledger, Rules, Money ahead, Labels,
+   Fix it, Upload links, Supplier inbox, Folder scan, Accounts, Data check, Phone helper … were windows over the page.
+   Here, ONE place turns each of them into a page of the app: it sits in the main area under the top bar, the menu stays on the
+   left, a breadcrumb "Home › <name>" and "← Back" lead the page, the browser's Back button closes it, and pressing anything in
+   the menu leaves it. Small questions stay small (the "Are you sure?" card, the file preview, More filters, Arrange, "Where
+   does this go?"). The modules themselves are unchanged — they still find their window by its id. */
+/* create: no entry of its own — it is how windows open */
+/* the file preview opens as a side panel next to a page on a wide screen (the list stays visible) */
+function w2Side(){const pv=document.getElementById("pvwin");const main=document.querySelector(".main");if(!main)return;const side=!!pv&&!!document.querySelector(".w2page")&&innerWidth>=1200;if(pv)pv.classList.toggle("w2side",side);main.classList.toggle("w2side-on",side)}
+const W2_KEEP=new Set(["dywin","pvwin","femore","scrarr","dbpwin","ccchip","scrmag","scrbot","scrstrip","lockscr","sfask"]);
+let W2_ON=null,W2_FROM=null,W2_HASH="",W2_AT=0;
+function w2Is(el){try{return el&&el.nodeType===1&&!W2_KEEP.has(el.id)&&el.dataset.w2!=="no"&&el.matches(".dbwin,.ppwinlike,#ppwin,#ivwin,#sbwin,#fxwin,#ulwin")}catch(_){return false}}
+const W2_PARENT={ppwin:["Roles & rights","access2"],ivwin:["Roles & rights","access2"]};
+function w2Title(w){if(w.id==="ppwin"){const h=w.querySelector("h1,h2");if(h&&h.textContent.trim())return h.textContent.trim().slice(0,60)}const a=w.getAttribute("aria-label");if(a)return a;const h=w.querySelector("h1,h2,.pphead b,.pphead h3,h3");return h?h.textContent.replace(/[✕×]/g,"").trim().slice(0,60):"Page"}
+function w2CloseBtn(w){return[...w.querySelectorAll("button,a")].find(b=>{const t=(b.textContent||"").replace(/\s+/g," ").trim(),l=b.getAttribute("aria-label")||"";return/^(✕ ?)?close$|^[✕×]$/i.test(t)||/^close/i.test(l)||/close$/i.test(b.dataset&&Object.values(b.dataset).join(" ")||"")})}
+function w2Dock(w){const main=document.querySelector(".main");const view=document.getElementById("view");if(!main||!view||w.classList.contains("w2page"))return;
+ if(W2_ON&&W2_ON!==w&&W2_ON.isConnected)w2Leave(W2_ON,{quiet:1});
+ w.classList.add("w2page");w.removeAttribute("aria-modal");w.setAttribute("role","region");view.after(w);main.classList.add("w2on");W2_ON=w;W2_HASH=location.hash;W2_AT=Date.now();
+ const title=w2Title(w);/* the breadcrumb sits just above the page (outside it), so a module that redraws its whole window does not wipe it */
+ let c=document.getElementById("w2crumb");if(!c){c=document.createElement("nav");c.id="w2crumb";c.className="w2crumb";c.setAttribute("aria-label","Breadcrumb")}const par=W2_PARENT[w.id];c.innerHTML=`<button type="button" class="btn sm" data-w2="back">← Back</button><span><a href="#/home" data-w2="home">Home</a> › ${par?`<a href="#/${par[1]}" data-w2="page" data-page="${par[1]}">${esc(par[0])}</a> › `:""}<b>${esc(title)}</b></span><span class="w2jump"></span>`;w.before(c);setTimeout(()=>w2Jump(w),60);
+ try{document.title=`${title} · MY TOOL`}catch(_){}
+ try{if(!history.state||!history.state.w2)history.pushState({w2:w.id||1},"",location.href)}catch(_){}
+ try{window.scrollTo({top:0})}catch(_){}
+ w2HideClose(w);if(!w._w2mo){w._w2mo=new MutationObserver(()=>{w2HideClose(w);clearTimeout(w._w2jt);w._w2jt=setTimeout(()=>w2Jump(w),120)});w._w2mo.observe(w,{childList:true,subtree:true})}}
+/* on a page "← Back" (top) does what the window's own Close did — one way out, not two */
+/* long pages: small "jump to" buttons for their numbered parts (1 · Profile, 2 · Roles …) */
+function w2Jump(w){const c=document.getElementById("w2crumb");if(!c||!w.isConnected)return;const j=c.querySelector(".w2jump");if(!j)return;const hs=[...w.querySelectorAll("h2,h3,.ppsec>b:first-child")].filter(h=>/^\s*\d+\s*·/.test(h.textContent)).slice(0,10);
+ j.innerHTML=hs.length>=3?hs.map((h,k)=>`<button type="button" class="w2j" data-w2="jump" data-k="${k}">${esc(h.textContent.replace(/—.*$/,"").trim().slice(0,22))}</button>`).join(""):"";j._hs=hs}
+function w2HideClose(w){const cb=w2CloseBtn(w);if(cb&&!cb.classList.contains("w2hide")){cb.classList.add("w2hide");cb.setAttribute("aria-hidden","true");cb.tabIndex=-1}}
+function w2Restore(){const main=document.querySelector(".main");if(main&&![...document.querySelectorAll(".w2page")].some(x=>x.isConnected)){main.classList.remove("w2on");document.getElementById("w2crumb")?.remove()}if(W2_ON&&!W2_ON.isConnected)W2_ON=null}
+/* leave the page the way the module itself closes it (its own Close), else take it away */
+function w2Leave(w,o={}){if(!w||!w.isConnected){w2Restore();return}const cb=w2CloseBtn(w);if(cb){try{cb.click()}catch(_){}}if(w.isConnected){try{if(/^(ppwin|ivwin|sbwin|ulwin)$/.test(w.id)||w.classList.contains("dbwin")||w.classList.contains("ppwinlike"))w.remove()}catch(_){}}w2Restore();if(!o.quiet){try{document.title=document.title.replace(/^.* · MY TOOL$/,"MY TOOL")}catch(_){}}}
+function w2LeaveAll(o){[...document.querySelectorAll(".w2page")].forEach(w=>w2Leave(w,o))}
+(function(){try{
+ const mo=new MutationObserver(ms=>{w2Side();for(const m of ms){m.addedNodes.forEach(n=>{if(w2Is(n))w2Dock(n)});if([...m.removedNodes].some(n=>n.nodeType===1&&n.classList&&n.classList.contains("w2page")))w2Restore()}});
+ const start=()=>{mo.observe(document.body,{childList:true});const mainEl=document.querySelector(".main");if(mainEl)mo.observe(mainEl,{childList:true});[...document.body.children].forEach(n=>{if(w2Is(n))w2Dock(n)})};
+ if(document.body)start();else document.addEventListener("DOMContentLoaded",start);
+ /* the menu, the logo, Home and every link to a page leave the docked page */
+ window.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-w2]");if(b){e.preventDefault();const w=W2_ON&&W2_ON.isConnected?W2_ON:document.querySelector(".w2page");if(b.dataset.w2==="back"){if(history.state&&history.state.w2)history.back();else w2Leave(w)}else if(b.dataset.w2==="jump"){const j=b.closest(".w2jump");const h=j&&j._hs&&j._hs[+b.dataset.k];if(h)h.scrollIntoView({behavior:"smooth",block:"start"})}else if(b.dataset.w2==="page"){w2LeaveAll({quiet:1});go(b.dataset.page,{},{force:true})}else{w2LeaveAll();go("home")}return}
+  if(!document.querySelector(".w2page"))return;const n=e.target.closest("#rail [data-nav],#rail a,.top [data-nav],#tabbar [data-nav],.brand,.logo");if(n&&!n.closest(".w2page"))w2LeaveAll({quiet:1})},true);
+ window.addEventListener("popstate",()=>{if(document.querySelector(".w2page"))w2LeaveAll()});
+ window.addEventListener("hashchange",()=>{if(!document.querySelector(".w2page"))return;/* a move that came with opening the page (search, + Create) keeps it */if(Date.now()-W2_AT<1500){W2_HASH=location.hash;return}if(location.hash!==W2_HASH)w2LeaveAll({quiet:1})});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.querySelector(".w2page")&&!document.querySelector("#dywin,#pvwin,#femore,#scrarr,#dbpwin")){/* the module's own Esc closes it; nothing extra */}});
+ const st=document.createElement("style");st.id="shell2";st.textContent=`
+.main.w2on>#view{display:none}
+.w2page{position:static!important;inset:auto!important;background:transparent!important;display:block!important;z-index:auto!important;padding:0!important;align-items:initial!important;justify-content:initial!important;backdrop-filter:none!important}
+.w2page>.ppbody,.w2page>div:only-child{width:auto!important;max-width:none!important;max-height:none!important;height:auto!important;margin:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;overflow:visible!important;padding:6px 28px 40px!important;inset:auto!important;position:static!important;transform:none!important}
+.w2jump{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}.w2j{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--fg)}.w2j:hover{background:var(--hover)}#pvwin.w2side{position:fixed!important;inset:70px 0 0 auto!important;width:min(44vw,720px)!important;background:var(--card)!important;border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.08);display:block!important;z-index:40!important}#pvwin.w2side>.ppbody{width:100%!important;height:100%!important;max-height:none!important;overflow:auto!important;border-radius:0!important;margin:0!important}.main.w2side-on>.w2page,.main.w2side-on>#w2crumb{margin-right:min(44vw,720px)}.w2crumb{display:flex;align-items:center;gap:12px;padding:14px 28px 4px;color:var(--muted);font-size:13.5px;flex-wrap:wrap}.w2crumb a{color:var(--muted);text-decoration:none}.w2crumb a:hover{color:var(--acc);text-decoration:underline}.w2crumb b{color:var(--fg)}
+.w2page :is(.pphead,.ppbody>header,.ppbody>.hdr){position:static!important;background:transparent!important;border:0!important;padding-left:0!important;padding-right:0!important}
+.w2page .ppbody>:is(h1,h2):first-child,.w2page .pphead :is(h1,h2,h3,b):first-child{font-size:24px!important;line-height:1.25}
+.w2page :is(.ppsec,.card){background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.w2page table{width:100%}.w2page .w2hide{display:none!important}.w2page :is(.tbl,.ppsec){overflow-x:auto}
+@media(max-width:900px){.w2page>.ppbody,.w2page>div:only-child{padding:6px 14px 90px!important}.w2crumb{padding:10px 14px 2px}}
+@media print{.w2crumb{display:none}}`;document.head.appendChild(st)}catch(e){console.warn("shell2",e)}})();
+
 </script>
-<script>window.MYTOOL_VERSION='8f3373423d';if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const d=document.createElement('div');d.id='mt_upd';d.innerHTML='<b>New version of MY TOOL is ready</b> <button type="button">Reload</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}})});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{})}</script>
+<script>window.MYTOOL_VERSION='28665be1bc';if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const d=document.createElement('div');d.id='mt_upd';d.innerHTML='<b>New version of MY TOOL is ready</b> <button type="button">Reload</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}})});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{})}</script>
 </body></html>

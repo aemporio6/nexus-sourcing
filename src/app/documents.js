@@ -52,3 +52,22 @@ chRegister({k:"documents",title:"Documents — every invoice, receipt and report
 
 /* Period is one dropdown (owner 11 Dec: no row of date buttons) */
 document.addEventListener("change",e=>{const t=e.target;if(!t.matches||!t.matches("[data-dc-period]"))return;const k=t.value;const r=k?dateRange(k):["",""];S.dc.from=r[0]||"";S.dc.to=k?(r[1]||""):"";dcDraw()});
+/* Documents as a module (owner 11 Dec 2026: "a proper module, not a form"): a tree on the left — suppliers / forwarders, kinds,
+   months, companies, each with its count; press one to see only those (press again or "All" to clear). The list stays in the
+   middle; Preview opens in a panel at the side on a wide screen (shell2.js). */
+(function(){try{const base=dcAllHtml;dcAllHtml=function(){const F=S.dc||{};const all=dbAllDocs();
+ const grp=(fn)=>{const m={};all.forEach(d=>{const k=fn(d);if(k)m[k]=(m[k]||0)+1});return Object.entries(m)};
+ const on=(key,v)=>Array.isArray(F[key])&&F[key].length===1&&F[key][0]===v;
+ const sec=(title,key,list,lab)=>list.length?`<div class="dct"><div class="dct-h">${esc(title)}${Array.isArray(F[key])?` <button type="button" class="lnk" data-dct="${key}" data-v="">All</button>`:""}</div>${list.map(([v,n])=>`<button type="button" class="dct-i ${on(key,v)?"on":""}" data-dct="${key}" data-v="${esc(v)}"><span>${esc(lab(v))}</span><b>${n}</b></button>`).join("")}</div>`:"";
+ const months=grp(d=>(d.date||"").slice(0,7)).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,14);const mOn=m=>F.from===m+"-01";
+ const tree=`<aside class="dctree" aria-label="Documents by …">
+ ${sec("Supplier / forwarder","party",grp(d=>d.party).sort((a,b)=>b[1]-a[1]).slice(0,40),v=>pname(v)||v)}
+ ${sec("Kind","kind",grp(d=>d.kind).sort((a,b)=>b[1]-a[1]),v=>dcKindName(v))}
+ ${sec("On","col",grp(d=>d.col).sort((a,b)=>b[1]-a[1]),v=>COL_LABEL[v]||v)}
+ ${sec("Company","company",grp(d=>d.company).sort((a,b)=>b[1]-a[1]),v=>((SET().companies||[]).find(c=>c.id===v)||{}).name||v)}
+ ${months.length?`<div class="dct"><div class="dct-h">Month${F.from?` <button type="button" class="lnk" data-dct="month" data-v="">All</button>`:""}</div>${months.map(([m,n])=>`<button type="button" class="dct-i ${mOn(m)?"on":""}" data-dct="month" data-v="${m}"><span>${esc(MONTHS[+m.slice(5,7)-1]+" "+m.slice(0,4))}</span><b>${n}</b></button>`).join("")}</div>`:""}</aside>`;
+ return`<div class="dcgrid">${tree}<div class="dcmain">${base()}</div></div>`};
+ document.addEventListener("click",e=>{const b=e.target.closest("[data-dct]");if(!b||!S.dc)return;const k=b.dataset.dct,v=b.dataset.v;
+  if(k==="month"){if(!v||S.dc.from===v+"-01"){S.dc.from="";S.dc.to=""}else{const[y,m]=v.split("-").map(Number);S.dc.from=v+"-01";S.dc.to=`${v}-${String(new Date(y,m,0).getDate()).padStart(2,"0")}`}}
+  else{if(!v||(Array.isArray(S.dc[k])&&S.dc[k].length===1&&S.dc[k][0]===v))S.dc[k]=null;else S.dc[k]=[v]}dcDraw()});
+ const st=document.createElement("style");st.textContent=`.dcgrid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start}.dctree{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:8px}.dct{margin:4px 0 10px}.dct-h{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:6px 8px;display:flex;justify-content:space-between}.dct-i{display:flex;justify-content:space-between;gap:8px;width:100%;border:0;background:none;padding:6px 8px;border-radius:8px;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;color:var(--fg)}.dct-i:hover{background:var(--hover)}.dct-i.on{background:var(--acc);color:#fff}.dct-i b{font-weight:500;color:inherit;opacity:.75}@media(max-width:900px){.dcgrid{grid-template-columns:1fr}.dctree{position:static;max-height:none}}`;document.head.appendChild(st)}catch(e){console.warn("docs tree",e)}})();
