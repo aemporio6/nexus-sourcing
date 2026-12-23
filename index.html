@@ -8854,9 +8854,12 @@ function dbScoreOrder(F,p,f){let s=0;const why=[];const fno=String(p.folderNo||"
  if(F.date&&p.date){const dd=Math.abs((Date.parse(F.date)-Date.parse(p.date))/864e5);if(dd<=3){s+=8;why.push("date "+fmtD(p.date))}}
  if(f.party&&p.party===f.party){s+=10;why.push("same supplier")}
  const age=p.date?(Date.now()-Date.parse(p.date))/864e5:999;if(why.length&&age<60&&!p.historic){s+=8;why.push("a recent order")}else if(s>0&&!hitNo&&!hitPi&&(age>180||["closed","cancelled","delivered"].includes(p.status)))s*=0.5;
- return{s,why}}
+ /* 23 Dec 2026: a NEW invoice number for the same goods is a new order, not this one. An order already fully paid is not suggested on goods alone. */
+ const raw=s;const goods=hw.length>0||!!hs;
+ if(s>0&&!hitNo&&!hitPi&&!(f.po&&f.po===p.no)){const own=[p.piNo,p.yourRef].filter(x=>x&&/\d{5,}/.test(String(x)));if(F.pi.length&&own.length){s*=0.25;why.push("but a different invoice no. (this order is "+own[0]+")")}let paid=false;try{const ps=poState(p);paid=ps.total>0&&ps.outstandingCur<=0.5}catch(_){}if(paid){s*=0.4;why.push("already fully paid")}}
+ return{s,why,raw,goods}}
 /* every record that could be the place, best first: [{col,id,s,pct,why[],label}] */
-function dbRank(f){const F=dbFacts(f);const out=[];const ord={};live(D.purchases||[]).forEach(p=>{const r=dbScoreOrder(F,p,f);ord[p.no]=r;if(r.s>0)out.push({col:"purchases",id:p.no,s:r.s,why:r.why})});
+function dbRank(f){const F=dbFacts(f);const out=[];const ord={};let like=null;live(D.purchases||[]).forEach(p=>{const r=dbScoreOrder(F,p,f);ord[p.no]=r;if(r.s>0)out.push({col:"purchases",id:p.no,s:r.s,why:r.why});if(r.goods&&r.raw>r.s&&(!f.party||p.party===f.party)&&(!like||r.raw>like.raw||(r.raw===like.raw&&String(p.date||"")>String(like.date||""))))like={no:p.no,raw:r.raw,date:p.date}});
  const topOrd=Math.max(0,...Object.values(ord).map(r=>r.s));const via=(col,x,bonus,note)=>{let best=null;dbOrderOf(col,x).forEach(no=>{const r=ord[no];if(r&&r.s>0&&(!best||r.s>best.r.s))best={r,no}});let s=0,why=[];const weak=best&&best.r.s<topOrd*0.75;if(best){s=best.r.s*(weak?0.4:0.9);why=[`for ${best.no}`].concat(best.r.why)}if(weak)bonus=0;
   if(f.party&&x.party===f.party){s+=12;why.push("same sender")}const refs=[x.yourRef,x.no,x.oldRef].flat().filter(Boolean).map(r=>String(r).toUpperCase());const hp=F.pi.find(p=>refs.some(r=>r===p||r.includes(p)));if(hp){s+=60;why.push("ref "+hp)}
   const fno=String(x.folderNo||"").split(/[^0-9]+/).filter(Boolean);const hn=F.nums.find(n=>fno.includes(n)||fno.includes(String(+n)));if(hn){s+=60;why.push("folder number "+hn)}
@@ -8865,7 +8868,10 @@ function dbRank(f){const F=dbFacts(f);const out=[];const ord={};live(D.purchases
  live(D.shipments||[]).forEach(x=>via("shipments",x,F.kind==="freight"||F.kind==="packing"?15:0));live(D.inspections||[]).forEach(x=>via("inspections",x,F.kind==="inspection"?25:0));
  if(F.kind==="receipt")live(D.payments||[]).filter(x=>!x.historic||F.amounts.length).forEach(x=>via("payments",x,10));
  const pref={receipt:"payments",inspection:"inspections",freight:"shipments"}[F.kind];out.forEach(o=>{if(o.col==="purchases"&&pref&&out.some(z=>z.col===pref&&z.s>=o.s*0.6))o.s*=0.85});
- out.sort((a,b)=>b.s-a.s);out.forEach(o=>{o.pct=Math.max(5,Math.min(99,Math.round(o.s)));const x=docOf(o.col,o.id);o.label=x?dbLabel(o.col,x):o.id});return{F,list:out.slice(0,40)}}
+ out.sort((a,b)=>b.s-a.s);out.forEach(o=>{o.pct=Math.max(5,Math.min(99,Math.round(o.s)));const x=docOf(o.col,o.id);o.label=x?dbLabel(o.col,x):o.id});
+ /* "new order like X": same goods as an earlier order, but nothing ties the file to an existing order */
+ const isBill=["invoice","pi","proforma","order"].includes(F.kind)||/invoice|\bpi\b|proforma/i.test(f.kind||f.name||"");const sure=dbSure(out);if(like&&isBill&&!(sure&&sure.col==="purchases"))out.like=like.no;
+ const L=out.slice(0,40);L.like=out.like||null;return{F,list:L,like:L.like}}
 function dbSure(list){const t=list[0];if(!t)return null;const n=list.find(o=>o!==t&&!(o.why[0]||"").startsWith("for "+t.id));return t.s>=25||(t.s>=18&&(!n||t.s>=n.s*1.7))?t:null}
 function dbLabel(col,x){if(col==="purchases")return`${x.folderNo?"#"+x.folderNo+" · ":""}${x.no} · ${poDesc(x).slice(0,38)} · ${x.cur||""} ${Number(x.total||0).toLocaleString()} · ${x.ctn?x.ctn+" ctn · ":""}${fmtD(x.date)} · ${pname(x.party)}`;
  if(col==="shipments")return`${x.folderNo?"#"+x.folderNo+" · ":""}${x.no} · ${pname(x.party)} · ${String(x.goods||"").slice(0,40)} · ${fmtD(x.date)}`;
@@ -8981,6 +8987,9 @@ rdPdfRead=(function(orig){return async function(){const r=await orig.apply(this,
 handleImport=(function(orig){return async function(){window.__dbText="";const r=await orig.apply(this,arguments);try{const c=S.impQ&&S.impQ.cur;if(c&&window.__dbText)c.text=window.__dbText}catch(_){}return r}})(handleImport);
 /* typing a folder number in Search puts that order first */
 searchAll=(function(orig){return function(q){const out=orig.apply(this,arguments);try{const n=String(q||"").trim().replace(/^#/,"");if(/^\d{1,4}$/.test(n)){const hit=o=>String(o.x&&o.x.folderNo||"").split(/[^0-9]+/).some(z=>z&&+z===+n);const a=out.filter(hit),b=out.filter(o=>!hit(o));["purchases","shipments"].forEach(col=>live(D[col]||[]).forEach(x=>{if(hit({x})&&!a.some(o=>o.x===x))a.push({col,x,sc:99,ref:x.no,close:false})}));return a.concat(b)}}catch(_){}return out}})(searchAll);
+/* 23 Dec 2026 — a new invoice for goods bought before: offer "New order like X" (copies supplier, products/SKUs, prices) instead of an old, paid order. */
+sbDecideHtml=(function(orig){return function(f){let h=orig(f);try{const r=dbRank(dbFromInbox(f));const p=r.like&&docOf("purchases",r.like);if(p){const pi=(r.F.pi||[])[0];h=`<div class="ppsec" data-dbnewcard style="margin-bottom:8px;border:1px solid var(--ok);background:var(--okbg);border-radius:var(--r);padding:10px 12px"><b>💡 This looks like a NEW order</b><div class="status" style="color:var(--fg);margin:4px 0 8px">${pi?`Invoice no. <b>${esc(pi)}</b> is not on any order yet. `:""}Same goods as <b>${esc(dbLabel("purchases",p))}</b> — a new order can start as a copy of it (same supplier, same products / SKUs, same prices). You check it and change anything before saving.</div><button type="button" class="btn sm pri" data-dbnew="${esc(p.no)}">＋ New order like ${esc(p.no)}</button></div>`+h}}catch(e){console.warn("docbrain new-like",e)}return h}})(sbDecideHtml);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-dbnew]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();const p=docOf("purchases",b.dataset.dbnew);if(!p)return;sbClose();openForm("purchase",{force:true,copy:p,party:p.party});toast(`New order started as a copy of ${p.no} — check it, change anything, save. Then open the Supplier inbox again and approve the file onto the new order.`,{ms:10000})},true);
 
 /* ---------- Documents (owner, 25 Nov 2026) ----------
    ONE window over every document that sits on a record — it stores nothing of its own, so it can never differ from the records.
@@ -11968,5 +11977,5 @@ function w2LeaveAll(o){[...document.querySelectorAll(".w2page")].forEach(w=>w2Le
 @media print{.w2crumb{display:none}}`;document.head.appendChild(st)}catch(e){console.warn("shell2",e)}})();
 
 </script>
-<script>window.MYTOOL_VERSION='68181db6c4';if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const d=document.createElement('div');d.id='mt_upd';d.innerHTML='<b>New version of MY TOOL is ready</b> <button type="button">Reload</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}})});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{})}</script>
+<script>window.MYTOOL_VERSION='ddd0aeab87';if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const d=document.createElement('div');d.id='mt_upd';d.innerHTML='<b>New version of MY TOOL is ready</b> <button type="button">Reload</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}})});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{})}</script>
 </body></html>
