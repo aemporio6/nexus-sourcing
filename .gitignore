@@ -3,3 +3,6 @@ node_modules/
 .DS_Store
 test-out/
 tests/private/
+.mytool-home/
+node_modules/
+.env

@@ -1,0 +1,1 @@
+{ "name": "mytool-server", "private": true, "version": "1.0.0", "description": "MY TOOL server for Hostinger — no packages, Node built-ins only", "main": "server/index.js", "scripts": { "start": "node server/index.js" }, "engines": { "node": ">=20" } }
